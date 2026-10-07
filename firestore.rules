@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function myUid() {
+      return request.auth.uid;
+    }
+    function myProfileExists() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(myUid()));
+    }
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(myUid())).data;
+    }
+    function isActive() {
+      return myProfileExists() && myProfile().ativo == true;
+    }
+    function isAdmin() {
+      return isActive() && myProfile().role == "admin";
+    }
+    function isGestorOrAdmin() {
+      return isActive() && (myProfile().role in ["admin", "gestor"]);
+    }
+    function isGuarnicao() {
+      return isActive() && myProfile().role == "guarnicao";
+    }
+    // ========= USERS =========
+    match /users/{uid} {
+      allow read: if (signedIn() && myUid() == uid) || isAdmin();
+      allow create: if signedIn()
+        && myUid() == uid
+        && request.resource.data.role == "guarnicao"
+        && request.resource.data.ativo == false;
+      allow update, delete: if isAdmin();
+      allow update: if signedIn()
+        && myUid() == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.ativo == resource.data.ativo
+        && request.resource.data.diff(resource.data).changedKeys()
+            .hasOnly(["nomeGuerra", "numeroOrdem", "updatedAt", "fcmToken", "fcmUpdatedAt"]);
+    }
+    // ========= ASSISTIDAS =========
+    match /assistidas/{id} {
+      allow read: if isActive();
+      allow create: if isGestorOrAdmin() || isGuarnicao();
+      allow update: if isGestorOrAdmin() || isGuarnicao();
+      allow delete: if isGestorOrAdmin();
+    }
+    // ========= VISITAS =========
+    match /visitas/{id} {
+      allow read: if isActive();
+      allow create, update: if isGestorOrAdmin() || isGuarnicao();
+      allow delete: if isGestorOrAdmin();
+    }
+    // ========= VÍNCULOS =========
+    match /assistidas_autores/{id} {
+      allow read: if isActive();
+      allow create, update, delete: if isGestorOrAdmin() || isGuarnicao();
+    }
+    // ========= AUTORES =========
+    match /autores/{id} {
+      allow read: if isActive();
+      allow create: if isGestorOrAdmin() || isGuarnicao();
+      allow update: if isGestorOrAdmin() || isGuarnicao();
+      allow delete: if isGestorOrAdmin();
+    }
+    // ========= AGENDA PLANEJADA =========
+    match /agendas_planejadas/{id} {
+      allow read: if isActive();
+      allow create, update, delete: if isGestorOrAdmin();
+    }
+    // ========= RELATÓRIOS DE SERVIÇO =========
+    match /relatorios_servico/{id} {
+      allow read: if isActive();
+      allow create, update: if isActive();
+      allow delete: if isGestorOrAdmin();
+    }
+
+    // ========= BOTÃO DE PÂNICO (DESCONTINUADO) =========
+    // Antes: leitura e criação públicas (`if true`), expondo nome e GPS das
+    // vítimas e permitindo alertas falsos sem login. Com o recurso fora de
+    // uso, só gestor/admin acessa o histórico; nada é criado sem login.
+    match /panic_tokens/{tokenId} {
+      allow read, update, delete: if isGestorOrAdmin();
+    }
+    match /alertas_panico/{alertaId} {
+      allow read: if isGestorOrAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

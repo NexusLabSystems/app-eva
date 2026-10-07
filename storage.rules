@@ -1,0 +1,42 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Perfil lido do Firestore (mesmos critérios do firestore.rules).
+    // Ao publicar, o console pede permissão para o Storage ler o Firestore.
+    function profilePath() {
+      return /databases/(default)/documents/users/$(request.auth.uid);
+    }
+    function isActive() {
+      return request.auth != null
+        && firestore.exists(profilePath())
+        && firestore.get(profilePath()).data.ativo == true;
+    }
+    function isGestorOrAdmin() {
+      return isActive()
+        && firestore.get(profilePath()).data.role in ['admin', 'gestor'];
+    }
+    // Só imagens até 5 MB. O app envia sem contentType explícito, então
+    // octet-stream também é aceito para não quebrar o upload atual.
+    function isFoto() {
+      return request.resource.size < 5 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/octet-stream');
+    }
+
+    // Fotos de assistidas e autores. Antes: `allow read, write;` sem
+    // condição — qualquer pessoa listava, baixava, apagava e enviava
+    // arquivos no bucket.
+    match /assistidas/{arquivo} {
+      allow read: if isActive();
+      allow create, update: if isActive() && isFoto();
+      allow delete: if isGestorOrAdmin();
+    }
+    match /autores/{arquivo} {
+      allow read: if isActive();
+      allow create, update: if isActive() && isFoto();
+      allow delete: if isGestorOrAdmin();
+    }
+
+    // Qualquer outro caminho fica bloqueado (sem regra = negado).
+  }
+}
