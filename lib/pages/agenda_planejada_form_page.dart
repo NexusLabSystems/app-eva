@@ -26,6 +26,8 @@ class _AgendaPlanejadaFormPageState extends State<AgendaPlanejadaFormPage> {
   final _formKey = GlobalKey<FormState>();
   final _agendaService = AgendaPlanejadaService();
   final _assistidaService = AssistidaService();
+  late final Stream<List<Assistida>> _assistidas$ =
+      _assistidaService.listarAssistidas();
 
   String? _assistidaIdSelecionada;
   String? _observacoes;
@@ -81,7 +83,7 @@ class _AgendaPlanejadaFormPageState extends State<AgendaPlanejadaFormPage> {
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: StreamBuilder<List<Assistida>>(
-          stream: _assistidaService.listarAssistidas(),
+          stream: _assistidas$,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());

@@ -86,7 +86,7 @@ class _AgendaGuarnicoesPageState extends State<AgendaGuarnicoesPage> {
         title: const Text('Agenda das Guarnições'),
       ),
       body: StreamBuilder<List<Visita>>(
-        stream: _visitaService.listarVisitas(),
+        stream: _visitaService.listarVisitasRecentes(limite: 300),
         builder: (context, visitaSnapshot) {
           if (visitaSnapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());

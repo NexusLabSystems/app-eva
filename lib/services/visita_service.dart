@@ -19,11 +19,14 @@ class VisitaService {
     }
   }
 
-  /// Lista TODAS as visitas (para tela geral e mapa de visitas).
-  /// Ordena por data/hora da mais recente para a mais antiga.
-  Stream<List<Visita>> listarVisitas() {
+  /// Lista as [limite] visitas mais recentes (tela geral e mapa de visitas).
+  ///
+  /// Sem limite, cada abertura de tela lia a coleção inteira (1 leitura por
+  /// visita já registrada), e o custo crescia todo dia.
+  Stream<List<Visita>> listarVisitasRecentes({required int limite}) {
     return _colecao
         .orderBy('dataHora', descending: true)
+        .limit(limite)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
@@ -73,6 +76,32 @@ class VisitaService {
           .map((doc) => Visita.fromMap(doc.id, doc.data()))
           .toList();
     });
+  }
+
+  /// Conta visitas no intervalo [inicio, fim) sem baixar os documentos.
+  /// Agregações custam 1 leitura a cada 1000 documentos contados.
+  ///
+  /// Com [somenteDescumprimento] e intervalo, o Firestore exige um índice
+  /// composto (houveDescumprimento + dataHora); o link para criá-lo aparece
+  /// no erro retornado.
+  Future<int> contarVisitas({
+    DateTime? inicio,
+    DateTime? fim,
+    bool somenteDescumprimento = false,
+  }) async {
+    Query<Map<String, dynamic>> query = _colecao;
+    if (somenteDescumprimento) {
+      query = query.where('houveDescumprimento', isEqualTo: true);
+    }
+    if (inicio != null) {
+      query = query.where('dataHora',
+          isGreaterThanOrEqualTo: inicio.millisecondsSinceEpoch);
+    }
+    if (fim != null) {
+      query = query.where('dataHora', isLessThan: fim.millisecondsSinceEpoch);
+    }
+    final snap = await query.count().get();
+    return snap.count ?? 0;
   }
 
   /// Exclui uma visita pelo ID.

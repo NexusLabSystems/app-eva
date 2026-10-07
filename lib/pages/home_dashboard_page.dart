@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../models/assistida.dart';
-import '../models/autor.dart';
-import '../models/visita.dart';
-
 import '../services/assistida_service.dart';
 import '../services/autor_service.dart';
 import '../services/visita_service.dart';
@@ -44,34 +40,77 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   DateTime? _dataInicioCustom;
   DateTime? _dataFimCustom;
 
-  bool _visitaNoPeriodo(Visita v) {
-    final data = v.dataHora;
-    if (_periodoSelecionado == PeriodoVisita.total) {
-      return true;
+  // Contagens via agregação count(): antes o painel baixava TODAS as
+  // assistidas, autores e visitas a cada abertura do app só para exibir
+  // quatro números.
+  late Future<_ResumoDashboard> _resumo = _carregarResumo();
+
+  /// Intervalo [inicio, fim) do período selecionado; null = sem limite.
+  (DateTime?, DateTime?) _intervaloPeriodo() {
+    switch (_periodoSelecionado) {
+      case PeriodoVisita.total:
+        return (null, null);
+      case PeriodoVisita.ultimos7Dias:
+        return (DateTime.now().subtract(const Duration(days: 7)), null);
+      case PeriodoVisita.Definir:
+        if (_dataInicioCustom == null || _dataFimCustom == null) {
+          return (null, null);
+        }
+        final inicio = DateTime(
+          _dataInicioCustom!.year,
+          _dataInicioCustom!.month,
+          _dataInicioCustom!.day,
+        );
+        final fimExclusivo = DateTime(
+          _dataFimCustom!.year,
+          _dataFimCustom!.month,
+          _dataFimCustom!.day + 1,
+        );
+        return (inicio, fimExclusivo);
     }
-    if (_periodoSelecionado == PeriodoVisita.ultimos7Dias) {
-      final inicio = DateTime.now().subtract(const Duration(days: 7));
-      return data.isAfter(inicio);
+  }
+
+  Future<_ResumoDashboard> _carregarResumo() async {
+    final (inicio, fim) = _intervaloPeriodo();
+
+    // Cada contagem falha isoladamente (ex.: índice composto ainda não
+    // criado para descumprimentos por período) sem derrubar o painel.
+    Future<int?> seguro(Future<int> f, String nome) async {
+      try {
+        return await f;
+      } catch (e) {
+        debugPrint('Falha ao contar $nome: $e');
+        return null;
+      }
     }
-    if (_periodoSelecionado == PeriodoVisita.Definir) {
-      if (_dataInicioCustom == null || _dataFimCustom == null) return true;
-      final inicio = DateTime(
-        _dataInicioCustom!.year,
-        _dataInicioCustom!.month,
-        _dataInicioCustom!.day,
-      );
-      final fim = DateTime(
-        _dataFimCustom!.year,
-        _dataFimCustom!.month,
-        _dataFimCustom!.day,
-        23,
-        59,
-        59,
-      );
-      return data.isAfter(inicio.subtract(const Duration(seconds: 1))) &&
-          data.isBefore(fim.add(const Duration(seconds: 1)));
-    }
-    return true;
+
+    final r = await Future.wait([
+      seguro(_assistidaService.contarAssistidas(), 'assistidas'),
+      seguro(_autorService.contarAutores(), 'autores'),
+      seguro(_visitaService.contarVisitas(inicio: inicio, fim: fim), 'visitas'),
+      seguro(
+        _visitaService.contarVisitas(
+          inicio: inicio,
+          fim: fim,
+          somenteDescumprimento: true,
+        ),
+        'descumprimentos',
+      ),
+    ]);
+
+    return _ResumoDashboard(
+      assistidas: r[0],
+      autores: r[1],
+      visitas: r[2],
+      descumprimentos: r[3],
+    );
+  }
+
+  void _mudarPeriodo(VoidCallback alterar) {
+    setState(() {
+      alterar();
+      _resumo = _carregarResumo();
+    });
   }
 
   String _formatarDataCurta(DateTime dt) {
@@ -112,7 +151,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     );
 
     if (picked != null) {
-      setState(() {
+      _mudarPeriodo(() {
         _periodoSelecionado = PeriodoVisita.Definir;
         _dataInicioCustom = picked.start;
         _dataFimCustom = picked.end;
@@ -163,97 +202,30 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
           ),
         ],
       ),
-      body: StreamBuilder<List<Assistida>>(
-        stream: _assistidaService.listarAssistidas(),
-        builder: (context, assistidaSnapshot) {
-          if (assistidaSnapshot.connectionState == ConnectionState.waiting) {
+      body: FutureBuilder<_ResumoDashboard>(
+        future: _resumo,
+        builder: (context, resumoSnapshot) {
+          if (resumoSnapshot.connectionState == ConnectionState.waiting &&
+              !resumoSnapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (assistidaSnapshot.hasError) {
+          if (resumoSnapshot.hasError) {
             return Center(
               child:
-                  Text('Erro ao carregar assistidas: ${assistidaSnapshot.error}'),
+                  Text('Erro ao carregar resumo: ${resumoSnapshot.error}'),
             );
           }
 
-          final assistidas = assistidaSnapshot.data ?? [];
+          final resumo = resumoSnapshot.data!;
+          String fmt(int? n) => n?.toString() ?? '—';
 
-          return StreamBuilder<List<Autor>>(
-            stream: _autorService.listarAutores(),
-            builder: (context, autorSnapshot) {
-              if (autorSnapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (autorSnapshot.hasError) {
-                return Center(
-                  child: Text('Erro ao carregar autores: ${autorSnapshot.error}'),
-                );
-              }
-
-              final autores = autorSnapshot.data ?? [];
-
-              return StreamBuilder<List<Visita>>(
-                stream: _visitaService.listarVisitas(),
-                builder: (context, visitaSnapshot) {
-                  if (visitaSnapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (visitaSnapshot.hasError) {
-                    return Center(
-                      child: Text(
-                          'Erro ao carregar visitas: ${visitaSnapshot.error}'),
-                    );
-                  }
-
-                  final todasVisitas = visitaSnapshot.data ?? [];
-                  final visitasPeriodo =
-                      todasVisitas.where(_visitaNoPeriodo).toList();
-
-                  final totalAssistidas = assistidas.length;
-                  final totalAutores = autores.length;
-                  final totalVisitasPeriodo = visitasPeriodo.length;
-                  final totalDescumprimentosPeriodo = visitasPeriodo
-                      .where((v) => v.houveDescumprimento)
-                      .length;
-
-                  // Assistidas em atenção:
-                  // - muitas visitas no período OU
-                  // - houve descumprimento no período
-                  final Map<String, int> visitasPorAssistida = {};
-                  final Set<String> assistidasComDescumprimento = {};
-
-                  for (final v in visitasPeriodo) {
-                    visitasPorAssistida.update(
-                      v.idAssistida,
-                      (old) => old + 1,
-                      ifAbsent: () => 1,
-                    );
-                    if (v.houveDescumprimento) {
-                      assistidasComDescumprimento.add(v.idAssistida);
-                    }
-                  }
-
-                  final List<_AssistidaAlerta> pontosAtencao = [];
-                  for (final a in assistidas) {
-                    final qtdVisitas = visitasPorAssistida[a.id] ?? 0;
-                    final houveDesc = assistidasComDescumprimento.contains(a.id);
-
-                    // Critérios ajustáveis:
-                    // - >= 4 visitas no período (muitas visitas)
-                    // - ou houve descumprimento
-                    if (qtdVisitas >= 4 || houveDesc) {
-                      pontosAtencao.add(
-                        _AssistidaAlerta(
-                          assistida: a,
-                          qtdVisitasPeriodo: qtdVisitas,
-                          houveDescumprimento: houveDesc,
-                        ),
-                      );
-                    }
-                  }
-
-                  return SingleChildScrollView(
+          return RefreshIndicator(
+            onRefresh: () async {
+              setState(() => _resumo = _carregarResumo());
+              await _resumo;
+            },
+            child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,7 +302,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                           : cs.onSurfaceVariant,
                                     ),
                                     onSelected: (_) {
-                                      setState(() {
+                                      _mudarPeriodo(() {
                                         _periodoSelecionado = PeriodoVisita.total;
                                       });
                                     },
@@ -363,7 +335,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                           : cs.onSurfaceVariant,
                                     ),
                                     onSelected: (_) {
-                                      setState(() {
+                                      _mudarPeriodo(() {
                                         _periodoSelecionado =
                                             PeriodoVisita.ultimos7Dias;
                                       });
@@ -419,23 +391,23 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                           children: [
                             _InfoCard(
                               title: 'Assistidas cadastradas',
-                              value: totalAssistidas.toString(),
+                              value: fmt(resumo.assistidas),
                               color: Colors.purple,
                             ),
                             _InfoCard(
                               title: 'Autores cadastrados',
-                              value: totalAutores.toString(),
+                              value: fmt(resumo.autores),
                               color: Colors.indigo,
                             ),
                             _InfoCard(
                               title: 'Visitas no período',
-                              value: totalVisitasPeriodo.toString(),
+                              value: fmt(resumo.visitas),
                               color: Colors.teal,
                               subtitle: _labelPeriodoCurto(),
                             ),
                             _InfoCard(
                               title: 'Descumprimentos no período',
-                              value: totalDescumprimentosPeriodo.toString(),
+                              value: fmt(resumo.descumprimentos),
                               color: Colors.red,
                               subtitle: _labelPeriodoCurto(),
                             ),
@@ -606,10 +578,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
                       ],
                     ),
-                  );
-                },
-              );
-            },
+                  ),
           );
         },
       ),
@@ -617,17 +586,20 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   }
 }
 
-// ==== MODELO INTERNO PARA ALERTA ====
+// ==== MODELO INTERNO DO RESUMO ====
 
-class _AssistidaAlerta {
-  final Assistida assistida;
-  final int qtdVisitasPeriodo;
-  final bool houveDescumprimento;
+/// Contagens do painel. `null` quando a contagem falhou (ex.: índice ausente).
+class _ResumoDashboard {
+  final int? assistidas;
+  final int? autores;
+  final int? visitas;
+  final int? descumprimentos;
 
-  _AssistidaAlerta({
-    required this.assistida,
-    required this.qtdVisitasPeriodo,
-    required this.houveDescumprimento,
+  const _ResumoDashboard({
+    required this.assistidas,
+    required this.autores,
+    required this.visitas,
+    required this.descumprimentos,
   });
 }
 

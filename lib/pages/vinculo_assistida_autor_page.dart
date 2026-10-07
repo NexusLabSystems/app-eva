@@ -21,7 +21,10 @@ class _VinculoAssistidaAutorPageState
   final _formKey = GlobalKey<FormState>();
 
   final _assistidaService = AssistidaService();
+  late final Stream<List<Assistida>> _assistidas$ =
+      _assistidaService.listarAssistidas();
   final _autorService = AutorService();
+  late final Stream<List<Autor>> _autores$ = _autorService.listarAutores();
   final _vinculoService = AssistidaAutorService();
 
   // Agora guardamos apenas os IDs selecionados
@@ -95,7 +98,7 @@ class _VinculoAssistidaAutorPageState
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: StreamBuilder<List<Assistida>>(
-          stream: _assistidaService.listarAssistidas(),
+          stream: _assistidas$,
           builder: (context, assistidasSnapshot) {
             if (assistidasSnapshot.connectionState ==
                 ConnectionState.waiting) {
@@ -114,7 +117,7 @@ class _VinculoAssistidaAutorPageState
                 .toList();
 
             return StreamBuilder<List<Autor>>(
-              stream: _autorService.listarAutores(),
+              stream: _autores$,
               builder: (context, autoresSnapshot) {
                 if (autoresSnapshot.connectionState ==
                     ConnectionState.waiting) {

@@ -25,6 +25,22 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
   final _visitaService = VisitaService();
   final _agendaService = AgendaPlanejadaService();
 
+  // Streams do resumo, recriados só quando data/guarnição mudam (criá-los
+  // no build() refazia os listeners a cada rebuild do formulário).
+  String? _resumoChave;
+  Stream<List<Visita>>? _visitasDia$;
+  Stream<List<AgendaPlanejada>>? _agendaDia$;
+
+  void _prepararStreamsResumo(DateTime dataNorm, String gu) {
+    final chave = '${dataNorm.millisecondsSinceEpoch}|$gu';
+    if (chave == _resumoChave) return;
+    _resumoChave = chave;
+    // Só as visitas do dia (antes: a coleção inteira). A guarnição continua
+    // sendo comparada localmente porque o campo tem grafias variadas.
+    _visitasDia$ = _visitaService.listarPorDiaGuarnicao(dataNorm, '');
+    _agendaDia$ = _agendaService.listarPorDataGuarnicao(dataNorm, gu);
+  }
+
   int _step = 0;
   bool _salvando = false;
 
@@ -449,12 +465,14 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
       return const Text('Selecione a guarnição na etapa 1 para carregar o resumo.');
     }
 
+    _prepararStreamsResumo(dataNorm, gu);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Visitas (stream geral -> filtro local)
+        // Visitas do dia (filtro de guarnição local)
         StreamBuilder<List<Visita>>(
-          stream: _visitaService.listarVisitas(),
+          stream: _visitasDia$,
           builder: (context, snap) {
             final all = snap.data ?? [];
 
@@ -518,7 +536,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
 
         // Agenda (stream já filtrado por dia/gu)
         StreamBuilder<List<AgendaPlanejada>>(
-          stream: _agendaService.listarPorDataGuarnicao(dataNorm, gu),
+          stream: _agendaDia$,
           builder: (context, snap) {
             _agendaFiltrada = snap.data ?? [];
             _agendaLoaded = snap.hasData;

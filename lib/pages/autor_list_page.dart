@@ -15,6 +15,8 @@ class AutorListPage extends StatefulWidget {
 
 class _AutorListPageState extends State<AutorListPage> {
   final _service = AutorService();
+  // Criado uma vez: recriar no build() refazia o listener a cada tecla.
+  late final Stream<List<Autor>> _autores$ = _service.listarAutores();
   String _filtroNome = '';
 
   @override
@@ -45,7 +47,7 @@ class _AutorListPageState extends State<AutorListPage> {
           // Lista
           Expanded(
             child: StreamBuilder<List<Autor>>(
-              stream: _service.listarAutores(),
+              stream: _autores$,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());

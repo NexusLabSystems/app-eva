@@ -434,9 +434,26 @@ class _GuarnicaoAgendaPageState extends State<GuarnicaoAgendaPage> {
     );
   }
 
+  // Streams recriados só quando data/guarnição mudam; criá-los no build()
+  // refazia os listeners a cada setState.
+  String? _streamsChave;
+  late Stream<List<AgendaPlanejada>> _agenda$;
+  late Stream<List<Visita>> _visitasDia$;
+
+  void _prepararStreams(DateTime data) {
+    final chave = '${data.millisecondsSinceEpoch}|$_guarnicaoSelecionada';
+    if (chave == _streamsChave) return;
+    _streamsChave = chave;
+    _agenda$ =
+        _agendaService.listarPorDataGuarnicao(data, _guarnicaoSelecionada);
+    _visitasDia$ =
+        _visitaService.listarPorDiaGuarnicao(data, _guarnicaoSelecionada);
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _dateOnly(_dataSelecionada);
+    _prepararStreams(data);
 
     return Scaffold(
       appBar: AppBar(
@@ -455,7 +472,7 @@ class _GuarnicaoAgendaPageState extends State<GuarnicaoAgendaPage> {
         ],
       ),
       body: StreamBuilder<List<AgendaPlanejada>>(
-        stream: _agendaService.listarPorDataGuarnicao(data, _guarnicaoSelecionada),
+        stream: _agenda$,
         builder: (context, agendaSnap) {
           if (agendaSnap.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -470,7 +487,7 @@ class _GuarnicaoAgendaPageState extends State<GuarnicaoAgendaPage> {
           _precarregarAssistidas(pontos);
 
           return StreamBuilder<List<Visita>>(
-            stream: _visitaService.listarPorDiaGuarnicao(data, _guarnicaoSelecionada),
+            stream: _visitasDia$,
             builder: (context, visitasSnap) {
               if (visitasSnap.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());

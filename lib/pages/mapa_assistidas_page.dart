@@ -14,6 +14,8 @@ class MapaAssistidasPage extends StatefulWidget {
 
 class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
   final _assistidaService = AssistidaService();
+  late final Stream<List<Assistida>> _assistidas$ =
+      _assistidaService.listarAssistidas();
 
   GoogleMapController? _mapController;
   String? _bairroSelecionado;
@@ -55,7 +57,7 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
         title: const Text('Mapa de Assistidas'),
       ),
       body: StreamBuilder<List<Assistida>>(
-        stream: _assistidaService.listarAssistidas(),
+        stream: _assistidas$,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());

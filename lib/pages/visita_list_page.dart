@@ -21,6 +21,22 @@ class _VisitaListPageState extends State<VisitaListPage> {
   final _visitaService = VisitaService();
   final _assistidaService = AssistidaService();
 
+  // Streams criados uma vez só: criá-los dentro do build() recria o listener
+  // do Firestore a cada rebuild.
+  static const _tamanhoPagina = 100;
+  int _limite = _tamanhoPagina;
+  late Stream<List<Visita>> _visitas$ =
+      _visitaService.listarVisitasRecentes(limite: _limite);
+  late final Stream<List<Assistida>> _assistidas$ =
+      _assistidaService.listarAssistidas();
+
+  void _carregarMais() {
+    setState(() {
+      _limite += _tamanhoPagina;
+      _visitas$ = _visitaService.listarVisitasRecentes(limite: _limite);
+    });
+  }
+
   String _formatarDataHora(DateTime dt) {
     String two(int x) => x.toString().padLeft(2, '0');
     return '${two(dt.day)}/${two(dt.month)}/${dt.year} '
@@ -69,9 +85,10 @@ class _VisitaListPageState extends State<VisitaListPage> {
         ],
       ),
       body: StreamBuilder<List<Visita>>(
-        stream: _visitaService.listarVisitas(),
+        stream: _visitas$,
         builder: (context, visitaSnapshot) {
-          if (visitaSnapshot.connectionState == ConnectionState.waiting) {
+          if (visitaSnapshot.connectionState == ConnectionState.waiting &&
+              !visitaSnapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
@@ -98,10 +115,11 @@ class _VisitaListPageState extends State<VisitaListPage> {
 
           // Agora trazemos as assistidas para mostrar o nome delas
           return StreamBuilder<List<Assistida>>(
-            stream: _assistidaService.listarAssistidas(),
+            stream: _assistidas$,
             builder: (context, assistidaSnapshot) {
               if (assistidaSnapshot.connectionState ==
-                  ConnectionState.waiting) {
+                      ConnectionState.waiting &&
+                  !assistidaSnapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
 
@@ -121,10 +139,26 @@ class _VisitaListPageState extends State<VisitaListPage> {
                 }
               }
 
+              // Se veio a página cheia, pode haver visitas mais antigas.
+              final temMais = visitas.length >= _limite;
+
               return ListView.separated(
-                itemCount: visitas.length,
+                itemCount: visitas.length + (temMais ? 1 : 0),
                 separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (context, index) {
+                  if (index == visitas.length) {
+                    return Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: OutlinedButton.icon(
+                          onPressed: _carregarMais,
+                          icon: const Icon(Icons.expand_more),
+                          label: const Text('Carregar visitas mais antigas'),
+                        ),
+                      ),
+                    );
+                  }
+
                   final v = visitas[index];
                   final assistida = mapaAssistidas[v.idAssistida];
 

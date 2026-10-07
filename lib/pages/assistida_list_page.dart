@@ -15,6 +15,8 @@ class AssistidaListPage extends StatefulWidget {
 
 class _AssistidaListPageState extends State<AssistidaListPage> {
   final _service = AssistidaService();
+  // Criado uma vez: recriar no build() refazia o listener a cada tecla.
+  late final Stream<List<Assistida>> _assistidas$ = _service.listarAssistidas();
 
   String _filtroNome = '';
   String? _bairroSelecionado;
@@ -71,7 +73,7 @@ class _AssistidaListPageState extends State<AssistidaListPage> {
           // Stream com lista + filtros de guarnição / risco + lista final
           Expanded(
             child: StreamBuilder<List<Assistida>>(
-              stream: _service.listarAssistidas(),
+              stream: _assistidas$,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());

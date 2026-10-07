@@ -30,6 +30,12 @@ class AssistidaService {
   }
 
 
+  /// Conta assistidas sem baixar os documentos (1 leitura a cada 1000).
+  Future<int> contarAssistidas() async {
+    final snap = await _collection.count().get();
+    return snap.count ?? 0;
+  }
+
   /// Inativa o acompanhamento da assistida, mantendo histórico.
   Future<void> inativarAssistida(
     String idAssistida, {

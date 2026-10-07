@@ -17,6 +17,15 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
   final _visitaService = VisitaService();
   final _assistidaService = AssistidaService();
 
+  // Mapa mostra só as visitas mais recentes; antes lia a coleção inteira.
+  // Streams criados uma vez para não recriar o listener a cada rebuild
+  // (ex.: ao alternar o filtro de descumprimento).
+  static const _limiteVisitas = 300;
+  late final Stream<List<Visita>> _visitas$ =
+      _visitaService.listarVisitasRecentes(limite: _limiteVisitas);
+  late final Stream<List<Assistida>> _assistidas$ =
+      _assistidaService.listarAssistidas();
+
   GoogleMapController? _mapController;
 
   bool _somenteDescumprimento = false;
@@ -52,6 +61,8 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
           // Filtro somente descumprimentos
           SwitchListTile(
             title: const Text('Mostrar apenas visitas com descumprimento'),
+            subtitle: const Text(
+                'Exibindo as $_limiteVisitas visitas mais recentes'),
             value: _somenteDescumprimento,
             onChanged: (value) {
               setState(() {
@@ -62,10 +73,11 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
           const Divider(height: 1),
           Expanded(
             child: StreamBuilder<List<Visita>>(
-              stream: _visitaService.listarVisitas(),
+              stream: _visitas$,
               builder: (context, visitaSnapshot) {
                 if (visitaSnapshot.connectionState ==
-                    ConnectionState.waiting) {
+                        ConnectionState.waiting &&
+                    !visitaSnapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
@@ -103,10 +115,11 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
 
                 // Carregar assistidas para mostrar nome no marcador
                 return StreamBuilder<List<Assistida>>(
-                  stream: _assistidaService.listarAssistidas(),
+                  stream: _assistidas$,
                   builder: (context, assistidaSnapshot) {
                     if (assistidaSnapshot.connectionState ==
-                        ConnectionState.waiting) {
+                            ConnectionState.waiting &&
+                        !assistidaSnapshot.hasData) {
                       return const Center(
                           child: CircularProgressIndicator());
                     }
