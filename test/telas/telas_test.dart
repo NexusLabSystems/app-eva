@@ -19,6 +19,7 @@ import 'package:patrulha_maria_da_penha/pages/assistida_detail_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_agenda_page.dart';
 import 'package:patrulha_maria_da_penha/pages/visita_form_page.dart';
 import 'package:patrulha_maria_da_penha/pages/login_page.dart';
+import 'package:patrulha_maria_da_penha/pages/mapa_assistidas_page.dart';
 import 'package:patrulha_maria_da_penha/pages/main_shell_page.dart';
 import 'package:patrulha_maria_da_penha/pages/session_scope.dart';
 import 'package:patrulha_maria_da_penha/services/app_firestore.dart';
@@ -113,6 +114,7 @@ void main() {
     );
     await _carregarFontes();
     GuarnicaoAgendaPage.semMapaNativo = true;
+    MapaAssistidasPage.semMapaNativo = true;
   });
 
   setUp(() async {
@@ -197,6 +199,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     await salvar(tester, 'assistidas');
+  });
+
+  testWidgets('Mapa', (tester) async {
+    await mostrar(tester, app(const MainShellPage()));
+    await tester.tap(find.text('Mapa').last);
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await salvar(tester, 'mapa');
   });
 
   testWidgets('Mais', (tester) async {

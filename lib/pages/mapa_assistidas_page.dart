@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../app_theme.dart';
+import '../ui/eva_widgets.dart';
 import '../models/assistida.dart';
 import '../services/assistida_service.dart';
 import 'assistida_detail_page.dart';
@@ -8,24 +10,30 @@ import 'assistida_detail_page.dart';
 class MapaAssistidasPage extends StatefulWidget {
   const MapaAssistidasPage({super.key});
 
+  /// Só para os testes de imagem: o Google Maps não roda fora do celular.
+  @visibleForTesting
+  static bool semMapaNativo = false;
+
   @override
   State<MapaAssistidasPage> createState() => _MapaAssistidasPageState();
 }
 
+enum _Risco { todos, alto, medio, baixo, semInfo }
+
 class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
   final _assistidaService = AssistidaService();
 
+  // Guardado no estado: trocar filtro não refaz a consulta ao Firestore.
+  late final Stream<List<Assistida>> _stream = _assistidaService
+      .listarAssistidas();
+
   GoogleMapController? _mapController;
   String? _bairroSelecionado;
-  String? _riscoSelecionado;
+  _Risco _risco = _Risco.todos;
+  bool _centralizou = false;
 
-  // Posição inicial (Arapiraca/AL – ajuste se quiser)
+  // Posição inicial (Arapiraca/AL)
   static const LatLng _posicaoInicial = LatLng(-9.754, -36.661);
-
-  CameraPosition get _cameraInicial => const CameraPosition(
-        target: _posicaoInicial,
-        zoom: 12,
-      );
 
   @override
   void dispose() {
@@ -33,104 +41,158 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
     super.dispose();
   }
 
-  double _huePorRisco(String? risco) {
-    if (risco == null) return BitmapDescriptor.hueAzure;
-    final r = risco.toLowerCase();
+  static String _norm(String? v) =>
+      (v ?? '').trim().toLowerCase().replaceAll('é', 'e').replaceAll('ê', 'e');
 
-    if (r.contains('baixo')) return BitmapDescriptor.hueGreen;
-    if (r.contains('médio') || r.contains('medio')) {
-      return BitmapDescriptor.hueYellow;
+  _Risco _riscoDe(Assistida a) {
+    final r = _norm(a.grauRisco);
+    if (r.isEmpty) return _Risco.semInfo;
+    if (r.contains('alt') || r.contains('extrem')) return _Risco.alto;
+    if (r.contains('medio')) return _Risco.medio;
+    if (r.contains('baix')) return _Risco.baixo;
+    return _Risco.semInfo;
+  }
+
+  double _hue(_Risco r) => switch (r) {
+    _Risco.alto => BitmapDescriptor.hueRed,
+    _Risco.medio => BitmapDescriptor.hueOrange,
+    _Risco.baixo => BitmapDescriptor.hueGreen,
+    _ => BitmapDescriptor.hueViolet,
+  };
+
+  LatLngBounds? _limites(List<Assistida> lista) {
+    if (lista.isEmpty) return null;
+    var minLat = lista.first.latitude!, maxLat = minLat;
+    var minLng = lista.first.longitude!, maxLng = minLng;
+    for (final a in lista) {
+      if (a.latitude! < minLat) minLat = a.latitude!;
+      if (a.latitude! > maxLat) maxLat = a.latitude!;
+      if (a.longitude! < minLng) minLng = a.longitude!;
+      if (a.longitude! > maxLng) maxLng = a.longitude!;
     }
-    if (r.contains('alto')) return BitmapDescriptor.hueOrange;
-    if (r.contains('muito alto') || r.contains('extremo')) {
-      return BitmapDescriptor.hueRed;
+    return LatLngBounds(
+      southwest: LatLng(minLat, minLng),
+      northeast: LatLng(maxLat, maxLng),
+    );
+  }
+
+  void _enquadrar(List<Assistida> lista) {
+    final b = _limites(lista);
+    if (b == null || _mapController == null) return;
+    if (lista.length == 1) {
+      _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(b.southwest, 15),
+      );
+    } else {
+      _mapController!.animateCamera(CameraUpdate.newLatLngBounds(b, 48));
     }
-    return BitmapDescriptor.hueAzure;
+  }
+
+  Future<void> _escolherBairro(List<String> bairros) async {
+    final escolha = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: EvaSectionTitle('Bairro'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.all_inclusive),
+                title: const Text('Todos os bairros'),
+                selected: _bairroSelecionado == null,
+                onTap: () => Navigator.pop(ctx, ''),
+              ),
+              for (final b in bairros)
+                ListTile(
+                  leading: const Icon(Icons.place_outlined),
+                  title: Text(b),
+                  selected: _bairroSelecionado == b,
+                  onTap: () => Navigator.pop(ctx, b),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (escolha == null) return;
+    setState(() {
+      _bairroSelecionado = escolha.isEmpty ? null : escolha;
+      _centralizou = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mapa de Assistidas'),
-      ),
+      appBar: AppBar(title: const Text('Mapa das assistidas')),
       body: StreamBuilder<List<Assistida>>(
-        stream: _assistidaService.listarAssistidas(),
+        stream: _stream,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.hasError) {
+            return EvaEmptyState(
+              icone: Icons.error_outline,
+              titulo: 'Erro ao carregar assistidas',
+              texto: '${snapshot.error}',
+            );
+          }
+          if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Erro ao carregar assistidas: ${snapshot.error}'),
-            );
-          }
-
-          final lista = snapshot.data ?? [];
-
-          // Apenas assistidas com coordenadas válidas
-          final comLocal = lista.where((a) {
-            return a.latitude != null && a.longitude != null;
-          }).toList();
+          final lista = snapshot.data!;
+          final comLocal = lista
+              .where((a) => a.latitude != null && a.longitude != null)
+              .toList();
+          final semLocal = lista.length - comLocal.length;
 
           if (comLocal.isEmpty) {
-            return const Center(
-              child: Text(
-                'Nenhuma assistida com coordenadas cadastradas.\n'
-                'Informe latitude/longitude para visualizar no mapa.',
-                textAlign: TextAlign.center,
-              ),
+            return const EvaEmptyState(
+              icone: Icons.location_off_outlined,
+              titulo: 'Nenhuma assistida com localização',
+              texto:
+                  'Cadastre a localização na ficha da assistida para '
+                  'ela aparecer no mapa.',
             );
           }
 
-          // Bairros disponíveis
-          final bairrosDisponiveis = <String>{
+          final bairros = <String>{
             for (final a in comLocal)
               if ((a.bairro ?? '').trim().isNotEmpty) a.bairro!.trim(),
-          }.toList()
-            ..sort();
+          }.toList()..sort();
 
-          // Riscos disponíveis
-          final riscosDisponiveis = <String>{
-            for (final a in comLocal)
-              if ((a.grauRisco ?? '').trim().isNotEmpty) a.grauRisco!.trim(),
-          }.toList()
-            ..sort();
+          final doBairro = _bairroSelecionado == null
+              ? comLocal
+              : comLocal
+                    .where((a) => _norm(a.bairro) == _norm(_bairroSelecionado))
+                    .toList();
 
-          // Aplica filtros
-          var filtradas = comLocal;
+          int conta(_Risco r) => doBairro.where((a) => _riscoDe(a) == r).length;
 
-          if (_bairroSelecionado != null) {
-            filtradas = filtradas
-                .where((a) =>
-                    (a.bairro ?? '').toLowerCase() ==
-                    _bairroSelecionado!.toLowerCase())
-                .toList();
-          }
-
-          if (_riscoSelecionado != null) {
-            filtradas = filtradas
-                .where((a) =>
-                    (a.grauRisco ?? '').toLowerCase() ==
-                    _riscoSelecionado!.toLowerCase())
-                .toList();
-          }
+          final filtradas = _risco == _Risco.todos
+              ? doBairro
+              : doBairro.where((a) => _riscoDe(a) == _risco).toList();
 
           final markers = filtradas.map((a) {
-            final pos = LatLng(a.latitude!, a.longitude!);
             return Marker(
               markerId: MarkerId(a.id ?? a.nomeCompleto),
-              position: pos,
-              icon: BitmapDescriptor.defaultMarkerWithHue(
-                _huePorRisco(a.grauRisco),
-              ),
+              position: LatLng(a.latitude!, a.longitude!),
+              icon: BitmapDescriptor.defaultMarkerWithHue(_hue(_riscoDe(a))),
               infoWindow: InfoWindow(
                 title: a.nomeCompleto,
                 snippet: [
-                  if ((a.bairro ?? '').isNotEmpty) 'Bairro: ${a.bairro}',
-                  if ((a.grauRisco ?? '').isNotEmpty) 'Risco: ${a.grauRisco}',
-                ].join(' • '),
+                  if ((a.bairro ?? '').isNotEmpty) a.bairro!,
+                  if ((a.grauRisco ?? '').isNotEmpty) 'Risco ${a.grauRisco}',
+                  'Toque para abrir a ficha',
+                ].join(' · '),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -142,132 +204,273 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
             );
           }).toSet();
 
+          if (!_centralizou && _mapController != null) {
+            _centralizou = true;
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _enquadrar(filtradas),
+            );
+          }
+
           return Column(
             children: [
               // Filtros
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (bairrosDisponiveis.isNotEmpty)
-                      Row(
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
                         children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: _bairroSelecionado,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Filtrar por bairro',
-                                border: OutlineInputBorder(),
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                              ),
-                              items: bairrosDisponiveis
-                                  .map(
-                                    (b) => DropdownMenuItem<String>(
-                                      value: b,
-                                      child: Text(b),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) {
-                                setState(() {
-                                  _bairroSelecionado = value;
-                                });
-                              },
+                          _ChipRisco(
+                            rotulo: 'Todas',
+                            qtd: doBairro.length,
+                            cor: EvaColors.primary,
+                            ativo: _risco == _Risco.todos,
+                            onTap: () => setState(() {
+                              _risco = _Risco.todos;
+                              _centralizou = false;
+                            }),
+                          ),
+                          _ChipRisco(
+                            rotulo: 'Alto',
+                            qtd: conta(_Risco.alto),
+                            cor: EvaColors.danger,
+                            ativo: _risco == _Risco.alto,
+                            onTap: () => setState(() {
+                              _risco = _Risco.alto;
+                              _centralizou = false;
+                            }),
+                          ),
+                          _ChipRisco(
+                            rotulo: 'Médio',
+                            qtd: conta(_Risco.medio),
+                            cor: EvaColors.warning,
+                            ativo: _risco == _Risco.medio,
+                            onTap: () => setState(() {
+                              _risco = _Risco.medio;
+                              _centralizou = false;
+                            }),
+                          ),
+                          _ChipRisco(
+                            rotulo: 'Baixo',
+                            qtd: conta(_Risco.baixo),
+                            cor: EvaColors.success,
+                            ativo: _risco == _Risco.baixo,
+                            onTap: () => setState(() {
+                              _risco = _Risco.baixo;
+                              _centralizou = false;
+                            }),
+                          ),
+                          if (conta(_Risco.semInfo) > 0)
+                            _ChipRisco(
+                              rotulo: 'Sem risco',
+                              qtd: conta(_Risco.semInfo),
+                              cor: const Color(0xFF7C4DCC),
+                              ativo: _risco == _Risco.semInfo,
+                              onTap: () => setState(() {
+                                _risco = _Risco.semInfo;
+                                _centralizou = false;
+                              }),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            tooltip: 'Limpar filtro de bairro',
-                            onPressed: () {
-                              setState(() {
-                                _bairroSelecionado = null;
-                              });
-                            },
-                            icon: const Icon(Icons.clear),
-                          ),
                         ],
                       ),
-                    const SizedBox(height: 8),
-                    if (riscosDisponiveis.isNotEmpty)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: _riscoSelecionado,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Filtrar por grau de risco',
-                                border: OutlineInputBorder(),
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: bairros.isEmpty
+                                ? null
+                                : () => _escolherBairro(bairros),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
                               ),
-                              items: riscosDisponiveis
-                                  .map(
-                                    (r) => DropdownMenuItem<String>(
-                                      value: r,
-                                      child: Text(r),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) {
-                                setState(() {
-                                  _riscoSelecionado = value;
-                                });
-                              },
+                            ),
+                            icon: const Icon(Icons.place_outlined, size: 20),
+                            label: Text(
+                              _bairroSelecionado ?? 'Todos os bairros',
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                        ),
+                        if (_bairroSelecionado != null) ...[
                           const SizedBox(width: 8),
-                          IconButton(
-                            tooltip: 'Limpar filtro de risco',
-                            onPressed: () {
-                              setState(() {
-                                _riscoSelecionado = null;
-                              });
-                            },
-                            icon: const Icon(Icons.clear),
+                          IconButton.outlined(
+                            tooltip: 'Limpar bairro',
+                            style: IconButton.styleFrom(
+                              side: const BorderSide(color: EvaColors.border),
+                            ),
+                            onPressed: () => setState(() {
+                              _bairroSelecionado = null;
+                              _centralizou = false;
+                            }),
+                            icon: const Icon(Icons.close),
                           ),
                         ],
-                      ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
+
+              // Mapa
               Expanded(
-                child: GoogleMap(
-                  initialCameraPosition: _cameraInicial,
-                  markers: markers,
-                  onMapCreated: (controller) {
-                    _mapController = controller;
-                    if (filtradas.isNotEmpty) {
-                      final primeira = filtradas.first;
-                      _mapController!.animateCamera(
-                        CameraUpdate.newCameraPosition(
-                          CameraPosition(
-                            target: LatLng(
-                              primeira.latitude!,
-                              primeira.longitude!,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: MapaAssistidasPage.semMapaNativo
+                          ? const ColoredBox(
+                              color: Color(0xFFE9E4EF),
+                              child: Center(
+                                child: Icon(
+                                  Icons.map_outlined,
+                                  size: 56,
+                                  color: EvaColors.textMuted,
+                                ),
+                              ),
+                            )
+                          : GoogleMap(
+                              initialCameraPosition: const CameraPosition(
+                                target: _posicaoInicial,
+                                zoom: 12,
+                              ),
+                              markers: markers,
+                              onMapCreated: (controller) {
+                                _mapController = controller;
+                                _centralizou = true;
+                                Future.delayed(
+                                  const Duration(milliseconds: 300),
+                                  () => _enquadrar(filtradas),
+                                );
+                              },
+                              myLocationEnabled: false,
+                              myLocationButtonEnabled: false,
+                              zoomControlsEnabled: false,
+                              mapToolbarEnabled: true,
                             ),
-                            zoom: 13,
+                    ),
+                    // Contador
+                    Positioned(
+                      left: 12,
+                      top: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: EvaColors.border),
+                          boxShadow: const [
+                            BoxShadow(
+                              blurRadius: 10,
+                              offset: Offset(0, 3),
+                              color: Color(0x1A000000),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          semLocal > 0
+                              ? '${filtradas.length} no mapa · $semLocal sem localização'
+                              : '${filtradas.length} no mapa',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: EvaColors.text,
                           ),
                         ),
-                      );
-                    }
-                  },
-                  myLocationEnabled: false,
-                  myLocationButtonEnabled: false,
-                  zoomControlsEnabled: true,
+                      ),
+                    ),
+                    // Enquadrar todas
+                    Positioned(
+                      right: 12,
+                      bottom: 16,
+                      child: FloatingActionButton.small(
+                        heroTag: 'mapa_enquadrar',
+                        tooltip: 'Ver todas no mapa',
+                        backgroundColor: Colors.white,
+                        foregroundColor: EvaColors.primary,
+                        onPressed: () => _enquadrar(filtradas),
+                        child: const Icon(Icons.zoom_out_map),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ChipRisco extends StatelessWidget {
+  final String rotulo;
+  final int qtd;
+  final Color cor;
+  final bool ativo;
+  final VoidCallback onTap;
+
+  const _ChipRisco({
+    required this.rotulo,
+    required this.qtd,
+    required this.cor,
+    required this.ativo,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        button: true,
+        selected: ativo,
+        child: Material(
+          color: ativo ? EvaColors.primarySoft : Colors.white,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: ativo ? EvaColors.primary : EvaColors.border,
+            ),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: cor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    '$rotulo $qtd',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: ativo ? EvaColors.primary : EvaColors.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
