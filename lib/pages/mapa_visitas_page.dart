@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../app_theme.dart';
+import '../ui/eva_widgets.dart';
+
 import '../models/visita.dart';
 import '../models/assistida.dart';
 import '../services/visita_service.dart';
@@ -9,6 +12,9 @@ import 'periodo_visitas_filtro.dart';
 
 class MapaVisitasPage extends StatefulWidget {
   const MapaVisitasPage({super.key});
+
+  /// Nos testes de tela não há mapa nativo.
+  static bool semMapaNativo = false;
 
   @override
   State<MapaVisitasPage> createState() => _MapaVisitasPageState();
@@ -62,165 +68,236 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
         '${two(dt.hour)}:${two(dt.minute)}';
   }
 
+  Future<void> _enquadrar(List<Visita> visitas) async {
+    final c = _mapController;
+    if (c == null || visitas.isEmpty) return;
+    if (visitas.length == 1) {
+      final v = visitas.first;
+      await c.animateCamera(
+        CameraUpdate.newLatLngZoom(LatLng(v.latitude!, v.longitude!), 15),
+      );
+      return;
+    }
+    var s = visitas.first.latitude!, n = s;
+    var w = visitas.first.longitude!, e = w;
+    for (final v in visitas) {
+      if (v.latitude! < s) s = v.latitude!;
+      if (v.latitude! > n) n = v.latitude!;
+      if (v.longitude! < w) w = v.longitude!;
+      if (v.longitude! > e) e = v.longitude!;
+    }
+    await c.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e)),
+        48,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mapa de Visitas')),
-      body: Column(
-        children: [
-          // Filtro somente descumprimentos
-          SwitchListTile(
-            title: const Text('Mostrar apenas visitas com descumprimento'),
-            value: _somenteDescumprimento,
-            onChanged: (value) {
-              setState(() {
-                _somenteDescumprimento = value;
-              });
-            },
-          ),
-          PeriodoVisitasFiltro(selecionado: _periodo, onChanged: _mudarPeriodo),
-          const Divider(height: 1),
-          Expanded(
-            child: StreamBuilder<List<Visita>>(
-              stream: _visitasStream,
-              builder: (context, visitaSnapshot) {
-                if (visitaSnapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+      appBar: AppBar(title: const Text('Mapa de visitas')),
+      body: StreamBuilder<List<Visita>>(
+        stream: _visitasStream,
+        builder: (context, visitaSnapshot) {
+          final todasVisitas = visitaSnapshot.data ?? const <Visita>[];
+          final comLocal = todasVisitas
+              .where((v) => v.latitude != null && v.longitude != null)
+              .toList();
+          final totalDesc = comLocal.where((v) => v.houveDescumprimento).length;
+          final visitasComLocal = _somenteDescumprimento
+              ? comLocal.where((v) => v.houveDescumprimento).toList()
+              : comLocal;
 
-                if (visitaSnapshot.hasError) {
-                  return Center(
-                    child: Text(
-                      'Erro ao carregar visitas: ${visitaSnapshot.error}',
+          final filtros = SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(
+              children: [
+                FilterChip(
+                  avatar: Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: _somenteDescumprimento
+                        ? EvaColors.danger
+                        : EvaColors.textMuted,
+                  ),
+                  label: Text(
+                    visitaSnapshot.hasData
+                        ? 'Descumprimentos ($totalDesc)'
+                        : 'Descumprimentos',
+                  ),
+                  showCheckmark: false,
+                  selected: _somenteDescumprimento,
+                  selectedColor: EvaColors.dangerSoft,
+                  onSelected: (v) => setState(() => _somenteDescumprimento = v),
+                ),
+                const SizedBox(width: 8),
+                Container(width: 1, height: 24, color: EvaColors.border),
+                const SizedBox(width: 8),
+                for (final p in PeriodoVisitas.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(p.label),
+                      showCheckmark: false,
+                      selected: p == _periodo,
+                      onSelected: (_) {
+                        if (p != _periodo) _mudarPeriodo(p);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+
+          Widget corpo;
+          if (visitaSnapshot.hasError) {
+            corpo = EvaEmptyState(
+              icone: Icons.error_outline,
+              titulo: 'Erro ao carregar visitas',
+              texto: '${visitaSnapshot.error}',
+            );
+          } else if (!visitaSnapshot.hasData) {
+            corpo = const Center(child: CircularProgressIndicator());
+          } else {
+            corpo = StreamBuilder<List<Assistida>>(
+              stream: _assistidasStream,
+              builder: (context, assistidaSnapshot) {
+                final mapaAssistidas = <String, Assistida>{
+                  for (final a in assistidaSnapshot.data ?? const <Assistida>[])
+                    if (a.id != null) a.id!: a,
+                };
+
+                final markers = <Marker>{};
+                for (final v in visitasComLocal) {
+                  final id =
+                      v.id ??
+                      '${v.idAssistida}_${v.dataHora.millisecondsSinceEpoch}';
+                  final nome =
+                      mapaAssistidas[v.idAssistida]?.nomeCompleto ??
+                      'Assistida';
+                  final detalhes = [
+                    _formatarDataHora(v.dataHora),
+                    if ((v.guarnicao ?? '').isNotEmpty) v.guarnicao!,
+                    if ((v.situacaoEncontrada ?? '').isNotEmpty)
+                      v.situacaoEncontrada!,
+                  ].join(' · ');
+
+                  markers.add(
+                    Marker(
+                      markerId: MarkerId('visita_$id'),
+                      position: LatLng(v.latitude!, v.longitude!),
+                      icon: BitmapDescriptor.defaultMarkerWithHue(
+                        v.houveDescumprimento
+                            ? BitmapDescriptor.hueRed
+                            : BitmapDescriptor.hueGreen,
+                      ),
+                      infoWindow: InfoWindow(
+                        title: v.houveDescumprimento
+                            ? 'Descumprimento · $nome'
+                            : nome,
+                        snippet: detalhes,
+                      ),
                     ),
                   );
                 }
 
-                final todasVisitas = visitaSnapshot.data ?? [];
-
-                // Só com coordenadas
-                var visitasComLocal = todasVisitas.where((v) {
-                  return v.latitude != null && v.longitude != null;
-                }).toList();
-
-                // Se marcado "somente descumprimento"
-                if (_somenteDescumprimento) {
-                  visitasComLocal = visitasComLocal
-                      .where((v) => v.houveDescumprimento)
-                      .toList();
-                }
-
-                if (visitasComLocal.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'Nenhuma visita com localização neste período.\n'
-                      'Registre visitas com GPS para visualizar aqui.',
-                      textAlign: TextAlign.center,
-                    ),
-                  );
-                }
-
-                // Carregar assistidas para mostrar nome no marcador
-                return StreamBuilder<List<Assistida>>(
-                  stream: _assistidasStream,
-                  builder: (context, assistidaSnapshot) {
-                    if (assistidaSnapshot.connectionState ==
-                        ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-
-                    if (assistidaSnapshot.hasError) {
-                      return Center(
-                        child: Text(
-                          'Erro ao carregar assistidas: ${assistidaSnapshot.error}',
+                final mapa = MapaVisitasPage.semMapaNativo
+                    ? Container(
+                        color: EvaColors.neutralSoft,
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.map_outlined,
+                          size: 64,
+                          color: EvaColors.border,
                         ),
+                      )
+                    : GoogleMap(
+                        initialCameraPosition: _cameraInicial,
+                        markers: markers,
+                        onMapCreated: (controller) {
+                          _mapController = controller;
+                          _enquadrar(visitasComLocal);
+                        },
+                        myLocationEnabled: false,
+                        myLocationButtonEnabled: false,
+                        zoomControlsEnabled: false,
+                        mapToolbarEnabled: false,
                       );
-                    }
 
-                    final assistidas = assistidaSnapshot.data ?? [];
-                    final mapaAssistidas = <String, Assistida>{};
-                    for (final a in assistidas) {
-                      if (a.id != null) {
-                        mapaAssistidas[a.id!] = a;
-                      }
-                    }
-
-                    final markers = <Marker>{};
-
-                    for (final v in visitasComLocal) {
-                      final id =
-                          v.id ??
-                          '${v.idAssistida}_${v.dataHora.millisecondsSinceEpoch}';
-                      final pos = LatLng(v.latitude!, v.longitude!);
-
-                      final assistida = mapaAssistidas[v.idAssistida];
-                      final nomeAssistida =
-                          assistida?.nomeCompleto ?? 'Assistida desconhecida';
-
-                      final titulo = v.houveDescumprimento
-                          ? 'DESCUMPRIMENTO - $nomeAssistida'
-                          : nomeAssistida;
-
-                      final detalhes = <String>[];
-                      detalhes.add(
-                        'Data/hora: ${_formatarDataHora(v.dataHora)}',
-                      );
-                      if ((v.guarnicao ?? '').isNotEmpty) {
-                        detalhes.add('Guarnição: ${v.guarnicao}');
-                      }
-                      if ((v.situacaoEncontrada ?? '').isNotEmpty) {
-                        detalhes.add(v.situacaoEncontrada!);
-                      }
-                      if (v.houveDescumprimento) {
-                        detalhes.add('Houve descumprimento da medida');
-                      }
-
-                      final snippet = detalhes.join(' • ');
-
-                      final hue = v.houveDescumprimento
-                          ? BitmapDescriptor.hueRed
-                          : BitmapDescriptor.hueGreen;
-
-                      markers.add(
-                        Marker(
-                          markerId: MarkerId('visita_$id'),
-                          position: pos,
-                          icon: BitmapDescriptor.defaultMarkerWithHue(hue),
-                          infoWindow: InfoWindow(
-                            title: titulo,
-                            snippet: snippet,
+                return Stack(
+                  children: [
+                    Positioned.fill(child: mapa),
+                    Positioned(
+                      left: 12,
+                      top: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x22000000),
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          '${visitasComLocal.length} no mapa · '
+                          '${todasVisitas.length - comLocal.length} sem GPS',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: EvaColors.text,
                           ),
                         ),
-                      );
-                    }
-
-                    return GoogleMap(
-                      initialCameraPosition: _cameraInicial,
-                      markers: markers,
-                      onMapCreated: (controller) {
-                        _mapController = controller;
-                        if (visitasComLocal.isNotEmpty) {
-                          final v = visitasComLocal.first;
-                          _mapController!.animateCamera(
-                            CameraUpdate.newCameraPosition(
-                              CameraPosition(
-                                target: LatLng(v.latitude!, v.longitude!),
-                                zoom: 13,
-                              ),
+                      ),
+                    ),
+                    if (visitasComLocal.isEmpty)
+                      const Center(
+                        child: Card(
+                          margin: EdgeInsets.all(24),
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Text(
+                              'Nenhuma visita com localização neste período.\n'
+                              'Registre visitas com GPS para ver aqui.',
+                              textAlign: TextAlign.center,
                             ),
-                          );
-                        }
-                      },
-                      myLocationEnabled: false,
-                      myLocationButtonEnabled: false,
-                      zoomControlsEnabled: true,
-                    );
-                  },
+                          ),
+                        ),
+                      )
+                    else
+                      Positioned(
+                        right: 12,
+                        bottom: 16,
+                        child: FloatingActionButton.small(
+                          heroTag: 'enquadrar_visitas',
+                          tooltip: 'Ver todas no mapa',
+                          onPressed: () => _enquadrar(visitasComLocal),
+                          child: const Icon(Icons.fit_screen_outlined),
+                        ),
+                      ),
+                  ],
                 );
               },
-            ),
-          ),
-        ],
+            );
+          }
+
+          return Column(
+            children: [
+              filtros,
+              Expanded(child: corpo),
+            ],
+          );
+        },
       ),
     );
   }

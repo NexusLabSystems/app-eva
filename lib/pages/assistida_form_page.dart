@@ -1,6 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../app_theme.dart';
+
+import '../ui/eva_widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -209,8 +213,10 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
 
       _localAgressaoController.text = initial.localAgressao ?? '';
 
-      if (initial.latitude != null) _latitudeController.text = initial.latitude!.toString();
-      if (initial.longitude != null) _longitudeController.text = initial.longitude!.toString();
+      if (initial.latitude != null)
+        _latitudeController.text = initial.latitude!.toString();
+      if (initial.longitude != null)
+        _longitudeController.text = initial.longitude!.toString();
     } else {
       _beneficioGovernoSelecionado = "Não";
     }
@@ -349,21 +355,24 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
       final idade = _parseInt(_idadeController.text);
 
       final bool? possuiFilhos = _possuiFilhos;
-      final String? qtdFilhos =
-          (possuiFilhos == true) ? _quantidadeFilhosSelecionada : null;
-      final String? faixaFilhos =
-          (possuiFilhos == true) ? _faixaEtariaFilhosSelecionada : null;
+      final String? qtdFilhos = (possuiFilhos == true)
+          ? _quantidadeFilhosSelecionada
+          : null;
+      final String? faixaFilhos = (possuiFilhos == true)
+          ? _faixaEtariaFilhosSelecionada
+          : null;
 
       final bool? filhosComAgressor = _possuiFilhosComAgressor;
-      final String? qtdFilhosComAgressor =
-          (filhosComAgressor == true) ? _quantidadeFilhosComAgressorSelecionada : null;
+      final String? qtdFilhosComAgressor = (filhosComAgressor == true)
+          ? _quantidadeFilhosComAgressorSelecionada
+          : null;
 
       final bool temBeneficio = _temBeneficio();
       final bool? possuiNis = temBeneficio ? _possuiNis : null;
       final String? numeroNis = (temBeneficio && possuiNis == true)
           ? (_numeroNisController.text.trim().isEmpty
-              ? null
-              : _numeroNisController.text.trim())
+                ? null
+                : _numeroNisController.text.trim())
           : null;
 
       final tiposViolencia = _tiposViolenciaSelecionados.toList()..sort();
@@ -372,8 +381,12 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
         final assistida = Assistida(
           nomeCompleto: _nomeController.text.trim(),
           idade: idade,
-          rg: _rgController.text.trim().isEmpty ? null : _rgController.text.trim(),
-          cpf: _cpfController.text.trim().isEmpty ? null : _cpfController.text.trim(),
+          rg: _rgController.text.trim().isEmpty
+              ? null
+              : _rgController.text.trim(),
+          cpf: _cpfController.text.trim().isEmpty
+              ? null
+              : _cpfController.text.trim(),
 
           telefonePrincipal: _telefoneController.text.trim().isEmpty
               ? null
@@ -382,11 +395,17 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
               ? null
               : _telefoneEmergenciaController.text.trim(),
 
-          bairro: _bairroController.text.trim().isEmpty ? null : _bairroController.text.trim(),
+          bairro: _bairroController.text.trim().isEmpty
+              ? null
+              : _bairroController.text.trim(),
           cidade: _cidadeSelecionada,
           guarnicaoPmp: _guarnicaoPmpSelecionada,
-          logradouro: _logradouroController.text.trim().isEmpty ? null : _logradouroController.text.trim(),
-          numero: _numeroResidenciaController.text.trim().isEmpty ? null : _numeroResidenciaController.text.trim(),
+          logradouro: _logradouroController.text.trim().isEmpty
+              ? null
+              : _logradouroController.text.trim(),
+          numero: _numeroResidenciaController.text.trim().isEmpty
+              ? null
+              : _numeroResidenciaController.text.trim(),
 
           localFiscalizacao: _localFiscalizacaoSelecionado,
           melhorTurnoFiscalizacao: _turnoFiscalizacaoSelecionado,
@@ -399,20 +418,29 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
           possuiFilhosComAgressor: filhosComAgressor,
           quantidadeFilhosComAgressor: qtdFilhosComAgressor,
 
-          profissao: _profissaoController.text.trim().isEmpty ? null : _profissaoController.text.trim(),
-          localTrabalho: _localTrabalhoController.text.trim().isEmpty ? null : _localTrabalhoController.text.trim(),
+          profissao: _profissaoController.text.trim().isEmpty
+              ? null
+              : _profissaoController.text.trim(),
+          localTrabalho: _localTrabalhoController.text.trim().isEmpty
+              ? null
+              : _localTrabalhoController.text.trim(),
 
-          principalResponsavelSustento: _principalResponsavelSustentoSelecionado,
+          principalResponsavelSustento:
+              _principalResponsavelSustentoSelecionado,
 
           beneficioGoverno: _beneficioGovernoSelecionado,
           possuiNis: possuiNis,
           numeroNis: numeroNis,
 
           tiposViolenciaSofrida: tiposViolencia,
-          localAgressao: _localAgressaoController.text.trim().isEmpty ? null : _localAgressaoController.text.trim(),
+          localAgressao: _localAgressaoController.text.trim().isEmpty
+              ? null
+              : _localAgressaoController.text.trim(),
 
           grauRisco: _grauRiscoSelecionado,
-          dataAvaliacaoRisco: _grauRiscoSelecionado != null ? DateTime.now() : null,
+          dataAvaliacaoRisco: _grauRiscoSelecionado != null
+              ? DateTime.now()
+              : null,
 
           numeroProcesso: _numeroProcessoController.text.trim().isEmpty
               ? null
@@ -451,8 +479,12 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
           dataNascimento: original.dataNascimento,
 
           idade: idade,
-          rg: _rgController.text.trim().isEmpty ? null : _rgController.text.trim(),
-          cpf: _cpfController.text.trim().isEmpty ? null : _cpfController.text.trim(),
+          rg: _rgController.text.trim().isEmpty
+              ? null
+              : _rgController.text.trim(),
+          cpf: _cpfController.text.trim().isEmpty
+              ? null
+              : _cpfController.text.trim(),
 
           telefonePrincipal: _telefoneController.text.trim().isEmpty
               ? null
@@ -464,11 +496,17 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
           contatoReferenciaNome: original.contatoReferenciaNome,
           contatoReferenciaTelefone: original.contatoReferenciaTelefone,
 
-          logradouro: _logradouroController.text.trim().isEmpty ? null : _logradouroController.text.trim(),
-          numero: _numeroResidenciaController.text.trim().isEmpty ? null : _numeroResidenciaController.text.trim(),
+          logradouro: _logradouroController.text.trim().isEmpty
+              ? null
+              : _logradouroController.text.trim(),
+          numero: _numeroResidenciaController.text.trim().isEmpty
+              ? null
+              : _numeroResidenciaController.text.trim(),
           complemento: original.complemento,
 
-          bairro: _bairroController.text.trim().isEmpty ? null : _bairroController.text.trim(),
+          bairro: _bairroController.text.trim().isEmpty
+              ? null
+              : _bairroController.text.trim(),
           cidade: _cidadeSelecionada ?? original.cidade,
           guarnicaoPmp: _guarnicaoPmpSelecionada ?? original.guarnicaoPmp,
 
@@ -509,17 +547,24 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
           possuiFilhosComAgressor: filhosComAgressor,
           quantidadeFilhosComAgressor: qtdFilhosComAgressor,
 
-          profissao: _profissaoController.text.trim().isEmpty ? null : _profissaoController.text.trim(),
-          localTrabalho: _localTrabalhoController.text.trim().isEmpty ? null : _localTrabalhoController.text.trim(),
+          profissao: _profissaoController.text.trim().isEmpty
+              ? null
+              : _profissaoController.text.trim(),
+          localTrabalho: _localTrabalhoController.text.trim().isEmpty
+              ? null
+              : _localTrabalhoController.text.trim(),
 
-          principalResponsavelSustento: _principalResponsavelSustentoSelecionado,
+          principalResponsavelSustento:
+              _principalResponsavelSustentoSelecionado,
 
           beneficioGoverno: _beneficioGovernoSelecionado,
           possuiNis: possuiNis,
           numeroNis: numeroNis,
 
           tiposViolenciaSofrida: tiposViolencia,
-          localAgressao: _localAgressaoController.text.trim().isEmpty ? null : _localAgressaoController.text.trim(),
+          localAgressao: _localAgressaoController.text.trim().isEmpty
+              ? null
+              : _localAgressaoController.text.trim(),
         );
 
         await _service.atualizarAssistida(assistidaAtualizada);
@@ -542,57 +587,88 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao salvar: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao salvar: $e')));
       }
     } finally {
       if (mounted) setState(() => _salvando = false);
     }
   }
 
-  Widget _buildTiposViolenciaMultiSelect() {
-    return Card(
-      elevation: 1,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  /// Lista suspensa que aceita um valor salvo fora da lista
+  /// (evita erro ao editar cadastros antigos).
+  Widget _lista(
+    String rotulo,
+    String? valor,
+    List<String> opcoes,
+    ValueChanged<String?> onChanged,
+  ) {
+    final itens = [
+      ...opcoes,
+      if (valor != null && !opcoes.contains(valor)) valor,
+    ];
+    return DropdownButtonFormField<String>(
+      key: ValueKey('$rotulo|$valor'),
+      initialValue: valor,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: rotulo),
+      items: [
+        for (final o in itens) DropdownMenuItem(value: o, child: Text(o)),
+      ],
+      onChanged: onChanged,
+    );
+  }
+
+  static const _rotulo = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    color: EvaColors.textMuted,
+  );
+
+  /// Pergunta Sim/Não em botões.
+  Widget _simNao(String pergunta, bool? valor, ValueChanged<bool> onChanged) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(pergunta, style: _rotulo),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
           children: [
-            const Text(
-              'Tipo(s) de violência sofrida',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            ..._tiposViolencia.map((tipo) {
-              final checked = _tiposViolenciaSelecionados.contains(tipo);
-              return CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(tipo),
-                value: checked,
-                onChanged: (v) {
-                  setState(() {
-                    if (v == true) {
-                      _tiposViolenciaSelecionados.add(tipo);
-                    } else {
-                      _tiposViolenciaSelecionados.remove(tipo);
-                    }
-                  });
-                },
-              );
-            }),
-            if (_tiposViolenciaSelecionados.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Selecionados: ${(_tiposViolenciaSelecionados.toList()..sort()).join(', ')}',
-                  style: const TextStyle(fontSize: 12),
-                ),
+            for (final (r, v) in [('Sim', true), ('Não', false)])
+              ChoiceChip(
+                label: Text(r),
+                showCheckmark: false,
+                selected: valor == v,
+                onSelected: (_) => onChanged(v),
               ),
           ],
         ),
-      ),
+      ],
+    );
+  }
+
+  Widget _buildTiposViolenciaMultiSelect() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final tipo in _tiposViolencia)
+          FilterChip(
+            label: Text(tipo),
+            selected: _tiposViolenciaSelecionados.contains(tipo),
+            onSelected: (v) {
+              setState(() {
+                if (v) {
+                  _tiposViolenciaSelecionados.add(tipo);
+                } else {
+                  _tiposViolenciaSelecionados.remove(tipo);
+                }
+              });
+            },
+          ),
+      ],
     );
   }
 
@@ -606,416 +682,543 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
     }
 
     final bool isEdicao = widget.initial != null;
+    const espaco = SizedBox(height: 12);
+    final temCoord =
+        _latitudeController.text.trim().isNotEmpty &&
+        _longitudeController.text.trim().isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEdicao ? 'Editar Assistida' : 'Cadastrar Assistida'),
+        title: Text(isEdicao ? 'Editar assistida' : 'Nova assistida'),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              Center(
-                child: GestureDetector(
-                  onTap: _selecionarFoto,
-                  child: CircleAvatar(
-                    radius: 40,
-                    backgroundImage: fotoPreview,
-                    child: fotoPreview == null
-                        ? const Icon(Icons.camera_alt, size: 32)
-                        : null,
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: EvaColors.border)),
+          ),
+          child: FilledButton.icon(
+            onPressed: _salvando ? null : _salvar,
+            icon: _salvando
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.save_outlined),
+            label: Text(isEdicao ? 'Salvar alterações' : 'Salvar assistida'),
+          ),
+        ),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+          children: [
+            Center(
+              child: GestureDetector(
+                onTap: _selecionarFoto,
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 44,
+                      backgroundColor: EvaColors.primarySoft,
+                      backgroundImage: fotoPreview,
+                      child: fotoPreview == null
+                          ? const Icon(
+                              Icons.person,
+                              size: 44,
+                              color: EvaColors.primary,
+                            )
+                          : null,
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: EvaColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.photo_camera,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Center(
+              child: Text('Toque para escolher a foto', style: _rotulo),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Identificação ─────────────────────────────────────────
+            EvaSectionCard(
+              titulo: 'Identificação',
+              icone: Icons.badge_outlined,
+              child: Column(
+                children: [
+                  TextFormField(
+                    controller: _nomeController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Nome completo *',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Informe o nome';
+                      }
+                      return null;
+                    },
                   ),
-                ),
+                  espaco,
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 96,
+                        child: TextFormField(
+                          controller: _idadeController,
+                          decoration: const InputDecoration(labelText: 'Idade'),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _rgController,
+                          decoration: const InputDecoration(labelText: 'RG'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  espaco,
+                  TextFormField(
+                    controller: _cpfController,
+                    decoration: const InputDecoration(labelText: 'CPF'),
+                    keyboardType: TextInputType.number,
+                  ),
+                  espaco,
+                  _lista(
+                    'Estado civil',
+                    _estadoCivilSelecionado,
+                    _estadosCivis,
+                    (v) => setState(() => _estadoCivilSelecionado = v),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
+            ),
+            espaco,
 
-              TextFormField(
-                controller: _nomeController,
-                decoration: const InputDecoration(
-                  labelText: 'Nome completo da assistida',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return 'Informe o nome';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _idadeController,
-                decoration: const InputDecoration(labelText: 'Idade'),
-                keyboardType: TextInputType.number,
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _rgController,
-                decoration: const InputDecoration(labelText: 'RG'),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _cpfController,
-                decoration: const InputDecoration(labelText: 'CPF'),
-                keyboardType: TextInputType.number,
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _telefoneController,
-                decoration: const InputDecoration(labelText: 'Telefone principal'),
-                keyboardType: TextInputType.phone,
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _telefoneEmergenciaController,
-                decoration: const InputDecoration(
-                  labelText: 'Telefone secundário (emergência)',
-                ),
-                keyboardType: TextInputType.phone,
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _cidadeSelecionada,
-                decoration: const InputDecoration(labelText: 'Cidade'),
-                items: _cidades
-                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                    .toList(),
-                onChanged: (value) => setState(() => _cidadeSelecionada = value),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _guarnicaoPmpSelecionada,
-                decoration:
-                    const InputDecoration(labelText: 'Guarnição (Turno PMP)'),
-                items: _guarnicoesPmp
-                    .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                    .toList(),
-                onChanged: (value) =>
-                    setState(() => _guarnicaoPmpSelecionada = value),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _bairroController,
-                decoration: const InputDecoration(labelText: 'Bairro'),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _logradouroController,
-                decoration: const InputDecoration(labelText: 'Logradouro'),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _numeroResidenciaController,
-                decoration: const InputDecoration(labelText: 'Nº da residência'),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _numeroProcessoController,
-                decoration: const InputDecoration(
-                  labelText: 'Número do processo da medida protetiva',
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // ✅ NOVO: Data de validade da medida protetiva
-              GestureDetector(
-                onTap: _selecionarDataValidadeMedida,
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: 'Data de validade da medida protetiva',
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_dataValidadeMedida != null)
-                          IconButton(
-                            tooltip: 'Limpar data',
-                            icon: const Icon(Icons.clear),
-                            onPressed: () => setState(() => _dataValidadeMedida = null),
+            // ── Contato e endereço ────────────────────────────────────
+            EvaSectionCard(
+              titulo: 'Contato e endereço',
+              icone: Icons.place_outlined,
+              child: Column(
+                children: [
+                  TextFormField(
+                    controller: _telefoneController,
+                    decoration: const InputDecoration(
+                      labelText: 'Telefone principal',
+                      prefixIcon: Icon(Icons.call_outlined),
+                    ),
+                    keyboardType: TextInputType.phone,
+                  ),
+                  espaco,
+                  TextFormField(
+                    controller: _telefoneEmergenciaController,
+                    decoration: const InputDecoration(
+                      labelText: 'Telefone de emergência',
+                      prefixIcon: Icon(Icons.contact_phone_outlined),
+                    ),
+                    keyboardType: TextInputType.phone,
+                  ),
+                  espaco,
+                  _lista(
+                    'Cidade',
+                    _cidadeSelecionada,
+                    _cidades,
+                    (v) => setState(() => _cidadeSelecionada = v),
+                  ),
+                  espaco,
+                  TextFormField(
+                    controller: _bairroController,
+                    decoration: const InputDecoration(labelText: 'Bairro'),
+                  ),
+                  espaco,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _logradouroController,
+                          decoration: const InputDecoration(
+                            labelText: 'Logradouro',
                           ),
-                        const Padding(
-                          padding: EdgeInsets.only(right: 8),
-                          child: Icon(Icons.calendar_month),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 96,
+                        child: TextFormField(
+                          controller: _numeroResidenciaController,
+                          decoration: const InputDecoration(labelText: 'Nº'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  espaco,
+                  // Localização (GPS)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: temCoord
+                          ? EvaColors.successSoft
+                          : EvaColors.surface,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              temCoord
+                                  ? Icons.location_on
+                                  : Icons.location_off_outlined,
+                              color: temCoord
+                                  ? EvaColors.success
+                                  : EvaColors.textMuted,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                temCoord
+                                    ? 'Localização no mapa definida'
+                                    : 'Sem localização no mapa',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _latitudeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Latitude',
+                                  hintText: '-9.735000',
+                                  isDense: true,
+                                  fillColor: Colors.white,
+                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                      signed: true,
+                                    ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _longitudeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Longitude',
+                                  hintText: '-36.650000',
+                                  isDense: true,
+                                  fillColor: Colors.white,
+                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                      signed: true,
+                                    ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _carregandoLocal
+                                ? null
+                                : _obterLocalizacaoAtual,
+                            icon: _carregandoLocal
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location),
+                            label: const Text('Usar minha localização atual'),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  child: Text(
-                    _dataValidadeMedida == null
-                        ? 'Toque para selecionar'
-                        : _formatarDataBr(_dataValidadeMedida),
-                    style: TextStyle(
-                      color: _dataValidadeMedida == null ? Colors.grey : null,
+                ],
+              ),
+            ),
+            espaco,
+
+            // ── Medida protetiva e risco ──────────────────────────────
+            EvaSectionCard(
+              titulo: 'Medida protetiva e risco',
+              icone: Icons.gavel_outlined,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFormField(
+                    controller: _numeroProcessoController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nº do processo da medida protetiva',
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _localFiscalizacaoSelecionado,
-                decoration: const InputDecoration(labelText: 'Local da fiscalização'),
-                items: _locaisFiscalizacao
-                    .map((l) => DropdownMenuItem(value: l, child: Text(l)))
-                    .toList(),
-                onChanged: (value) => setState(() => _localFiscalizacaoSelecionado = value),
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _turnoFiscalizacaoSelecionado,
-                decoration: const InputDecoration(labelText: 'Melhor turno para fiscalização'),
-                items: _turnosFiscalizacao
-                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                    .toList(),
-                onChanged: (value) => setState(() => _turnoFiscalizacaoSelecionado = value),
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _estadoCivilSelecionado,
-                decoration: const InputDecoration(labelText: 'Estado civil'),
-                items: _estadosCivis
-                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                    .toList(),
-                onChanged: (value) => setState(() => _estadoCivilSelecionado = value),
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _possuiFilhos == null ? null : (_possuiFilhos! ? "Sim" : "Não"),
-                decoration: const InputDecoration(labelText: 'Possui filhos?'),
-                items: const [
-                  DropdownMenuItem(value: "Sim", child: Text("Sim")),
-                  DropdownMenuItem(value: "Não", child: Text("Não")),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    _possuiFilhos = (value == "Sim");
-                    if (_possuiFilhos != true) {
-                      _quantidadeFilhosSelecionada = null;
-                      _faixaEtariaFilhosSelecionada = null;
-                    }
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-
-              if (_possuiFilhos == true) ...[
-                DropdownButtonFormField<String>(
-                  value: _quantidadeFilhosSelecionada,
-                  decoration: const InputDecoration(labelText: 'Quantidade de filhos'),
-                  items: _qtdFilhos
-                      .map((q) => DropdownMenuItem(value: q, child: Text(q)))
-                      .toList(),
-                  onChanged: (value) => setState(() => _quantidadeFilhosSelecionada = value),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: _faixaEtariaFilhosSelecionada,
-                  decoration: const InputDecoration(labelText: 'Faixa etária dos filhos'),
-                  items: _faixasEtariasFilhos
-                      .map((f) => DropdownMenuItem(value: f, child: Text(f)))
-                      .toList(),
-                  onChanged: (value) => setState(() => _faixaEtariaFilhosSelecionada = value),
-                ),
-                const SizedBox(height: 12),
-              ],
-
-              DropdownButtonFormField<String>(
-                value: _possuiFilhosComAgressor == null ? null : (_possuiFilhosComAgressor! ? "Sim" : "Não"),
-                decoration: const InputDecoration(labelText: 'Possui filhos com o agressor?'),
-                items: const [
-                  DropdownMenuItem(value: "Sim", child: Text("Sim")),
-                  DropdownMenuItem(value: "Não", child: Text("Não")),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    _possuiFilhosComAgressor = (value == "Sim");
-                    if (_possuiFilhosComAgressor != true) {
-                      _quantidadeFilhosComAgressorSelecionada = null;
-                    }
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-
-              if (_possuiFilhosComAgressor == true) ...[
-                DropdownButtonFormField<String>(
-                  value: _quantidadeFilhosComAgressorSelecionada,
-                  decoration: const InputDecoration(labelText: 'Quantidade de filhos com o agressor'),
-                  items: _qtdFilhos
-                      .map((q) => DropdownMenuItem(value: q, child: Text(q)))
-                      .toList(),
-                  onChanged: (value) => setState(() => _quantidadeFilhosComAgressorSelecionada = value),
-                ),
-                const SizedBox(height: 12),
-              ],
-
-              TextFormField(
-                controller: _profissaoController,
-                decoration: const InputDecoration(labelText: 'Profissão'),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _localTrabalhoController,
-                decoration: const InputDecoration(labelText: 'Local de trabalho'),
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _principalResponsavelSustentoSelecionado,
-                decoration: const InputDecoration(
-                  labelText: 'Principal responsável pelo sustento da família',
-                ),
-                items: _responsavelSustento
-                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                    .toList(),
-                onChanged: (value) => setState(() => _principalResponsavelSustentoSelecionado = value),
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _beneficioGovernoSelecionado,
-                decoration: const InputDecoration(labelText: 'Recebe benefício do governo?'),
-                items: _beneficiosGoverno
-                    .map((b) => DropdownMenuItem(value: b, child: Text(b)))
-                    .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _beneficioGovernoSelecionado = value;
-                    if (!_temBeneficio()) {
-                      _possuiNis = null;
-                      _numeroNisController.text = '';
-                    }
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-
-              if (_temBeneficio()) ...[
-                DropdownButtonFormField<String>(
-                  value: _possuiNis == null ? null : (_possuiNis! ? "Sim" : "Não"),
-                  decoration: const InputDecoration(labelText: 'Possui NIS?'),
-                  items: const [
-                    DropdownMenuItem(value: "Sim", child: Text("Sim")),
-                    DropdownMenuItem(value: "Não", child: Text("Não")),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _possuiNis = (value == "Sim");
-                      if (_possuiNis != true) _numeroNisController.text = '';
-                    });
-                  },
-                ),
-                const SizedBox(height: 12),
-                if (_possuiNis == true)
-                  TextFormField(
-                    controller: _numeroNisController,
-                    decoration: const InputDecoration(labelText: 'Nº do NIS'),
-                    keyboardType: TextInputType.number,
-                  ),
-                const SizedBox(height: 12),
-              ],
-
-              // ✅ MÚLTIPLA SELEÇÃO AQUI
-              _buildTiposViolenciaMultiSelect(),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _localAgressaoController,
-                decoration: const InputDecoration(labelText: 'Local da agressão'),
-              ),
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                value: _grauRiscoSelecionado,
-                decoration: const InputDecoration(labelText: 'Grau de risco'),
-                items: const [
-                  DropdownMenuItem(value: 'Baixo', child: Text('Baixo')),
-                  DropdownMenuItem(value: 'Médio', child: Text('Médio')),
-                  DropdownMenuItem(value: 'Alto', child: Text('Alto')),
-                ],
-                onChanged: (value) => setState(() => _grauRiscoSelecionado = value),
-              ),
-              const SizedBox(height: 16),
-
-              TextFormField(
-                controller: _latitudeController,
-                decoration: const InputDecoration(labelText: 'Latitude', hintText: '-9.735000'),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _longitudeController,
-                decoration: const InputDecoration(labelText: 'Longitude', hintText: '-36.650000'),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              ),
-              const SizedBox(height: 16),
-
-              Card(
-                elevation: 1,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Localização da assistida (GPS)', style: TextStyle(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      if (_latitudeController.text.trim().isNotEmpty && _longitudeController.text.trim().isNotEmpty)
-                        Text('Lat: ${_latitudeController.text.trim()}  •  Lng: ${_longitudeController.text.trim()}')
-                      else
-                        const Text('Você pode digitar a latitude/longitude ou usar o botão abaixo para obter pelo GPS.'),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: _carregandoLocal ? null : _obterLocalizacaoAtual,
-                              icon: _carregandoLocal
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    )
-                                  : const Icon(Icons.my_location),
-                              label: const Text('Obter localização atual'),
+                  espaco,
+                  GestureDetector(
+                    onTap: _selecionarDataValidadeMedida,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Validade da medida protetiva',
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_dataValidadeMedida != null)
+                              IconButton(
+                                tooltip: 'Limpar data',
+                                icon: const Icon(Icons.clear),
+                                onPressed: () =>
+                                    setState(() => _dataValidadeMedida = null),
+                              ),
+                            const Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: Icon(Icons.calendar_month),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      child: Text(
+                        _dataValidadeMedida == null
+                            ? 'Toque para selecionar'
+                            : _formatarDataBr(_dataValidadeMedida),
+                        style: TextStyle(
+                          color: _dataValidadeMedida == null
+                              ? EvaColors.textMuted
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Grau de risco', style: _rotulo),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (r, cor, fundo) in [
+                        ('Baixo', EvaColors.success, EvaColors.successSoft),
+                        ('Médio', EvaColors.warning, EvaColors.warningSoft),
+                        ('Alto', EvaColors.danger, EvaColors.dangerSoft),
+                      ])
+                        ChoiceChip(
+                          label: Text(r),
+                          showCheckmark: false,
+                          selected:
+                              (_grauRiscoSelecionado ?? '').toLowerCase() ==
+                              r.toLowerCase(),
+                          selectedColor: fundo,
+                          labelStyle: TextStyle(
+                            color:
+                                (_grauRiscoSelecionado ?? '').toLowerCase() ==
+                                    r.toLowerCase()
+                                ? cor
+                                : EvaColors.text,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onSelected: (_) =>
+                              setState(() => _grauRiscoSelecionado = r),
+                        ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  const Text('Tipo(s) de violência sofrida', style: _rotulo),
+                  const SizedBox(height: 8),
+                  _buildTiposViolenciaMultiSelect(),
+                  espaco,
+                  TextFormField(
+                    controller: _localAgressaoController,
+                    decoration: const InputDecoration(
+                      labelText: 'Local da agressão',
+                    ),
+                  ),
+                ],
               ),
+            ),
+            espaco,
 
-              const SizedBox(height: 24),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _salvando ? null : _salvar,
-                  child: _salvando
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(isEdicao ? 'Salvar alterações' : 'Salvar'),
-                ),
+            // ── Fiscalização ──────────────────────────────────────────
+            EvaSectionCard(
+              titulo: 'Fiscalização',
+              icone: Icons.local_police_outlined,
+              child: Column(
+                children: [
+                  _lista(
+                    'Guarnição (turno PMP)',
+                    _guarnicaoPmpSelecionada,
+                    _guarnicoesPmp,
+                    (v) => setState(() => _guarnicaoPmpSelecionada = v),
+                  ),
+                  espaco,
+                  _lista(
+                    'Local da fiscalização',
+                    _localFiscalizacaoSelecionado,
+                    _locaisFiscalizacao,
+                    (v) => setState(() => _localFiscalizacaoSelecionado = v),
+                  ),
+                  espaco,
+                  _lista(
+                    'Melhor turno para fiscalização',
+                    _turnoFiscalizacaoSelecionado,
+                    _turnosFiscalizacao,
+                    (v) => setState(() => _turnoFiscalizacaoSelecionado = v),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            espaco,
+
+            // ── Perfil social ─────────────────────────────────────────
+            EvaSectionCard(
+              titulo: 'Perfil social',
+              icone: Icons.family_restroom_outlined,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _simNao('Possui filhos?', _possuiFilhos, (v) {
+                    setState(() {
+                      _possuiFilhos = v;
+                      if (!v) {
+                        _quantidadeFilhosSelecionada = null;
+                        _faixaEtariaFilhosSelecionada = null;
+                      }
+                    });
+                  }),
+                  if (_possuiFilhos == true) ...[
+                    espaco,
+                    _lista(
+                      'Quantidade de filhos',
+                      _quantidadeFilhosSelecionada,
+                      _qtdFilhos,
+                      (v) => setState(() => _quantidadeFilhosSelecionada = v),
+                    ),
+                    espaco,
+                    _lista(
+                      'Faixa etária dos filhos',
+                      _faixaEtariaFilhosSelecionada,
+                      _faixasEtariasFilhos,
+                      (v) => setState(() => _faixaEtariaFilhosSelecionada = v),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  _simNao(
+                    'Possui filhos com o agressor?',
+                    _possuiFilhosComAgressor,
+                    (v) {
+                      setState(() {
+                        _possuiFilhosComAgressor = v;
+                        if (!v) _quantidadeFilhosComAgressorSelecionada = null;
+                      });
+                    },
+                  ),
+                  if (_possuiFilhosComAgressor == true) ...[
+                    espaco,
+                    _lista(
+                      'Quantos filhos com o agressor',
+                      _quantidadeFilhosComAgressorSelecionada,
+                      _qtdFilhos,
+                      (v) => setState(
+                        () => _quantidadeFilhosComAgressorSelecionada = v,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _profissaoController,
+                    decoration: const InputDecoration(labelText: 'Profissão'),
+                  ),
+                  espaco,
+                  TextFormField(
+                    controller: _localTrabalhoController,
+                    decoration: const InputDecoration(
+                      labelText: 'Local de trabalho',
+                    ),
+                  ),
+                  espaco,
+                  _lista(
+                    'Principal responsável pelo sustento',
+                    _principalResponsavelSustentoSelecionado,
+                    _responsavelSustento,
+                    (v) => setState(
+                      () => _principalResponsavelSustentoSelecionado = v,
+                    ),
+                  ),
+                  espaco,
+                  _lista(
+                    'Recebe benefício do governo?',
+                    _beneficioGovernoSelecionado,
+                    _beneficiosGoverno,
+                    (v) {
+                      setState(() {
+                        _beneficioGovernoSelecionado = v;
+                        if (!_temBeneficio()) {
+                          _possuiNis = null;
+                          _numeroNisController.text = '';
+                        }
+                      });
+                    },
+                  ),
+                  if (_temBeneficio()) ...[
+                    const SizedBox(height: 16),
+                    _simNao('Possui NIS?', _possuiNis, (v) {
+                      setState(() {
+                        _possuiNis = v;
+                        if (!v) _numeroNisController.text = '';
+                      });
+                    }),
+                    if (_possuiNis == true) ...[
+                      espaco,
+                      TextFormField(
+                        controller: _numeroNisController,
+                        decoration: const InputDecoration(
+                          labelText: 'Nº do NIS',
+                        ),
+                        keyboardType: TextInputType.number,
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

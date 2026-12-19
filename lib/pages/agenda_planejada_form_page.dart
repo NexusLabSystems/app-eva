@@ -2,6 +2,9 @@
 
 import 'package:flutter/material.dart';
 
+import '../app_theme.dart';
+import '../ui/eva_widgets.dart';
+
 import '../models/agenda_planejada.dart';
 import '../models/assistida.dart';
 import '../services/agenda_planejada_service.dart';
@@ -59,9 +62,9 @@ class _AgendaPlanejadaFormPageState extends State<AgendaPlanejadaFormPage> {
       Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao salvar ponto: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao salvar ponto: $e')));
       }
     } finally {
       if (mounted) {
@@ -72,116 +75,254 @@ class _AgendaPlanejadaFormPageState extends State<AgendaPlanejadaFormPage> {
     }
   }
 
+  // Uma consulta só: antes, cada escolha baixava de novo todas as assistidas.
+  late final Stream<List<Assistida>> _stream = _assistidaService
+      .listarAssistidas();
+  String _busca = '';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Adicionar ponto planejado'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: StreamBuilder<List<Assistida>>(
-          stream: _assistidaService.listarAssistidas(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Center(
-                child: Text('Erro ao carregar assistidas: ${snapshot.error}'),
-              );
-            }
-
-            final assistidas =
-                (snapshot.data ?? []).where((a) => a.id != null).toList();
-
-            if (assistidas.isEmpty) {
-              return const Center(
-                child: Text(
-                  'Nenhuma assistida cadastrada.\n'
-                  'Cadastre assistidas antes de planejar a rota.',
-                  textAlign: TextAlign.center,
-                ),
-              );
-            }
-
-            return Form(
-              key: _formKey,
-              child: ListView(
-                children: [
-                  Text(
-                    'Guarnição: ${widget.guarnicao}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Data: ${_formatarData(widget.data)}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Assistida
-                  DropdownButtonFormField<String>(
-                    value: _assistidaIdSelecionada,
-                    decoration: const InputDecoration(
-                      labelText: 'Assistida',
-                      border: OutlineInputBorder(),
-                    ),
-                    isExpanded: true,
-                    items: assistidas
-                        .map(
-                          (a) => DropdownMenuItem<String>(
-                            value: a.id!,
-                            child: Text(a.nomeCompleto),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _assistidaIdSelecionada = value;
-                      });
-                    },
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Selecione uma assistida';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Observações
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Observações (opcional)',
-                      border: OutlineInputBorder(),
-                    ),
-                    maxLines: 3,
-                    onChanged: (value) {
-                      final texto = value.trim();
-                      _observacoes = texto.isEmpty ? null : texto;
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _salvando ? null : _salvar,
-                      child: _salvando
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Salvar'),
-                    ),
-                  ),
-                ],
-              ),
+      appBar: AppBar(title: const Text('Adicionar ponto')),
+      body: StreamBuilder<List<Assistida>>(
+        stream: _stream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return EvaEmptyState(
+              icone: Icons.error_outline,
+              titulo: 'Erro ao carregar assistidas',
+              texto: '${snapshot.error}',
             );
-          },
-        ),
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final assistidas = snapshot.data!.where((a) => a.id != null).toList()
+            ..sort((a, b) {
+              final ia = a.ativa == false ? 1 : 0;
+              final ib = b.ativa == false ? 1 : 0;
+              if (ia != ib) return ia - ib;
+              return a.nomeCompleto.toLowerCase().compareTo(
+                b.nomeCompleto.toLowerCase(),
+              );
+            });
+
+          if (assistidas.isEmpty) {
+            return const EvaEmptyState(
+              icone: Icons.person_off_outlined,
+              titulo: 'Nenhuma assistida cadastrada',
+              texto: 'Cadastre assistidas antes de planejar a rota.',
+            );
+          }
+
+          final q = _busca.trim().toLowerCase();
+          final filtradas = q.isEmpty
+              ? assistidas
+              : assistidas.where((a) {
+                  return a.nomeCompleto.toLowerCase().contains(q) ||
+                      (a.bairro ?? '').toLowerCase().contains(q) ||
+                      (a.numeroProcesso ?? '').toLowerCase().contains(q);
+                }).toList();
+          final escolhida = assistidas
+              .where((a) => a.id == _assistidaIdSelecionada)
+              .firstOrNull;
+
+          return Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Row(
+                    children: [
+                      const EvaIconSquare(icone: Icons.edit_calendar_outlined),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.guarnicao,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontHeading,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: EvaColors.text,
+                              ),
+                            ),
+                            Text(
+                              'Rota de ${_formatarData(widget.data)}',
+                              style: const TextStyle(
+                                color: EvaColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar nome, bairro ou processo',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _busca = v),
+                  ),
+                ),
+                Expanded(
+                  child: filtradas.isEmpty
+                      ? const EvaEmptyState(
+                          icone: Icons.search_off,
+                          titulo: 'Nenhuma assistida encontrada',
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          itemCount: filtradas.length,
+                          itemBuilder: (context, i) {
+                            final a = filtradas[i];
+                            final sel = a.id == _assistidaIdSelecionada;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Material(
+                                color: sel
+                                    ? EvaColors.primarySoft
+                                    : Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(
+                                    color: sel
+                                        ? EvaColors.primary
+                                        : EvaColors.border,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => setState(
+                                    () => _assistidaIdSelecionada = a.id,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      10,
+                                      12,
+                                      10,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          sel
+                                              ? Icons.radio_button_checked
+                                              : Icons.radio_button_off,
+                                          color: sel
+                                              ? EvaColors.primary
+                                              : EvaColors.textMuted,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                a.nomeCompleto,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: EvaColors.text,
+                                                ),
+                                              ),
+                                              if ((a.bairro ?? '').isNotEmpty)
+                                                Text(
+                                                  a.bairro!,
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    color: EvaColors.textMuted,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (a.ativa == false)
+                                          const EvaBadge('Inativa')
+                                        else
+                                          EvaBadge.risco(a.grauRisco),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                // Rodapé: escolhida + observações + salvar
+                Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(color: EvaColors.border)),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (escolhida != null) ...[
+                          Text(
+                            'Selecionada: ${escolhida.nomeCompleto}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: EvaColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            decoration: const InputDecoration(
+                              labelText: 'Observações (opcional)',
+                              isDense: true,
+                            ),
+                            onChanged: (value) {
+                              final texto = value.trim();
+                              _observacoes = texto.isEmpty ? null : texto;
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        FilledButton.icon(
+                          onPressed: _salvando || escolhida == null
+                              ? null
+                              : _salvar,
+                          icon: _salvando
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.add_location_alt_outlined),
+                          label: Text(
+                            escolhida == null
+                                ? 'Escolha uma assistida'
+                                : 'Adicionar à rota',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

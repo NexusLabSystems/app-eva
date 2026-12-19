@@ -41,7 +41,7 @@ class PeriodoVisitasFiltro extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         children: [
           for (final p in PeriodoVisitas.values)
@@ -49,6 +49,7 @@ class PeriodoVisitasFiltro extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
                 label: Text(p.label),
+                showCheckmark: false,
                 selected: p == selecionado,
                 onSelected: (_) {
                   if (p != selecionado) onChanged(p);

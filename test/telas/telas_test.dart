@@ -19,6 +19,14 @@ import 'package:patrulha_maria_da_penha/pages/assistida_detail_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_agenda_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_planejada_page.dart';
 import 'package:patrulha_maria_da_penha/pages/admin_users_page.dart';
+import 'package:patrulha_maria_da_penha/pages/visita_list_page.dart';
+import 'package:patrulha_maria_da_penha/pages/mapa_visitas_page.dart';
+import 'package:patrulha_maria_da_penha/pages/vinculo_assistida_autor_page.dart';
+import 'package:patrulha_maria_da_penha/pages/agenda_planejada_form_page.dart';
+import 'package:patrulha_maria_da_penha/pages/complete_profile_page.dart';
+import 'package:patrulha_maria_da_penha/pages/access_pending_page.dart';
+import 'package:patrulha_maria_da_penha/pages/autor_form_page.dart';
+import 'package:patrulha_maria_da_penha/pages/assistida_form_page.dart';
 import 'package:patrulha_maria_da_penha/pages/relatorio_servico_dia_form_page.dart';
 import 'package:patrulha_maria_da_penha/models/relatorio_servico_dia.dart';
 import 'package:patrulha_maria_da_penha/pages/autor_list_page.dart';
@@ -124,6 +132,7 @@ void main() {
     GuarnicaoAgendaPage.semMapaNativo = true;
     MapaAssistidasPage.semMapaNativo = true;
     AdminUsersPage.uidSubstituto = 'u1';
+    MapaVisitasPage.semMapaNativo = true;
   });
 
   setUp(() async {
@@ -305,5 +314,64 @@ void main() {
     await tester.pump();
     await esperar(tester);
     await salvar(tester, 'relform3');
+  });
+
+  testWidgets('Visitas', (tester) async {
+    await mostrar(tester, app(const VisitaListPage()));
+    await esperar(tester);
+    await salvar(tester, 'visitas');
+  });
+
+  testWidgets('Mapa de visitas', (tester) async {
+    await mostrar(tester, app(const MapaVisitasPage()));
+    await esperar(tester);
+    await salvar(tester, 'mapavisitas');
+  });
+
+  testWidgets('Novo vínculo', (tester) async {
+    await mostrar(tester, app(const VinculoAssistidaAutorPage()));
+    await esperar(tester);
+    await salvar(tester, 'vinculo');
+    await tester.tap(find.text('Toque para escolher').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await salvar(tester, 'vinculo2');
+  });
+
+  testWidgets('Adicionar ponto', (tester) async {
+    await mostrar(
+      tester,
+      app(AgendaPlanejadaFormPage(guarnicao: 'PMP Alfa', data: DateTime.now())),
+    );
+    await esperar(tester);
+    await tester.tap(find.text('Assistida 12'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await salvar(tester, 'addponto');
+  });
+
+  testWidgets('Primeiro acesso', (tester) async {
+    await mostrar(tester, app(const CompleteProfilePage()));
+    await salvar(tester, 'completar');
+    await mostrar(tester, app(const AccessPendingPage()));
+    await salvar(tester, 'pendente');
+  });
+
+  testWidgets('Cadastro de autor', (tester) async {
+    final snap = await tester.runAsync(
+      () => db.collection('autores').doc('r5').get(),
+    );
+    final autor = Autor.fromMap('r5', snap!.data()!);
+    await mostrar(tester, app(AutorFormPage(initial: autor)));
+    await salvar(tester, 'autorform');
+  });
+
+  testWidgets('Cadastro de assistida', (tester) async {
+    final a = await assistida(tester, 'a3');
+    await mostrar(tester, app(AssistidaFormPage(initial: a)));
+    await salvar(tester, 'assistidaform');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1100));
+    await tester.pump(const Duration(milliseconds: 400));
+    await salvar(tester, 'assistidaform2');
   });
 }
