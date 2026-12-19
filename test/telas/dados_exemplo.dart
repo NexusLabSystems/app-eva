@@ -93,4 +93,55 @@ Future<void> semear(FakeFirebaseFirestore db) async {
       'houveDescumprimento': false,
     });
   }
+  // relatórios de serviço de hoje (Alfa e Charlie)
+  for (final (g, k, cmt) in [
+    ('PMP Alfa', 'PMP_ALFA', 'Sgt Exemplo'),
+    ('PMP Charlie', 'PMP_CHARLIE', 'Cb Exemplo'),
+  ]) {
+    final ms = dia0.add(const Duration(hours: 18, minutes: 40));
+    await db.collection('relatorios_servico').doc('$dataDia|$k').set({
+      'criadoEm': ms.millisecondsSinceEpoch,
+      'atualizadoEm': ms.millisecondsSinceEpoch,
+      'dataServico': dia0.millisecondsSinceEpoch,
+      'dataDia': dataDia,
+      'guarnicao': g,
+      'guarnicaoKey': k,
+      'comandanteGuarnicao': cmt,
+      'prefixoViatura': 'VTR 0000',
+      'placaViatura': 'AAA0A00',
+      'kmInicial': 12000,
+      'kmFinal': 12086,
+      'efetivo': 'Sgt Exemplo, Cb Exemplo, Sd Exemplo',
+      'observacoesGerais': 'Serviço transcorreu sem alterações relevantes.',
+      'pendenciasProximoServico': 'Retornar à Assistida 4 (não encontrada).',
+      'problemasOperacionais': null,
+      'resumoAuto': {
+        'visitasTotal': k == 'PMP_ALFA' ? 6 : 4,
+        'assistidasUnicas': 5,
+        'descumprimentos': k == 'PMP_ALFA' ? 1 : 0,
+        'agendaPlanejada': 6,
+        'agendaRealizada': k == 'PMP_ALFA' ? 5 : 4,
+        'agendaNaoRealizada': 1,
+      },
+      'resumoConfere': true,
+      'acoes': [
+        {'tipo': 'RONDAS', 'quantidade': 3, 'detalhe': null},
+        {
+          'tipo': 'PALESTRA',
+          'quantidade': 1,
+          'detalhe': 'Escola do bairro Centro',
+        },
+      ],
+      'eventos': [
+        {
+          'tipo': 'APOIO AO COPOM',
+          'inicio': dia0.add(const Duration(hours: 14)).millisecondsSinceEpoch,
+          'fim': dia0
+              .add(const Duration(hours: 15, minutes: 10))
+              .millisecondsSinceEpoch,
+          'descricao': 'Apoio em ocorrência no bairro Industrial.',
+        },
+      ],
+    });
+  }
 }

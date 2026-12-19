@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_theme.dart';
 import '../models/relatorio_servico_dia.dart';
+import '../ui/eva_widgets.dart';
 import '../services/relatorio_servico_dia_service.dart';
 import 'relatorio_servico_dia_form_page.dart';
 import 'relatorio_servico_dia_view_page.dart';
@@ -12,10 +14,12 @@ class RelatorioServicoDiaListPage extends StatefulWidget {
   const RelatorioServicoDiaListPage({super.key});
 
   @override
-  State<RelatorioServicoDiaListPage> createState() => _RelatorioServicoDiaListPageState();
+  State<RelatorioServicoDiaListPage> createState() =>
+      _RelatorioServicoDiaListPageState();
 }
 
-class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPage> {
+class _RelatorioServicoDiaListPageState
+    extends State<RelatorioServicoDiaListPage> {
   final _service = RelatorioServicoDiaService();
   DateTime _dia = DateTime.now();
 
@@ -33,7 +37,8 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
 
   DateTime get _diaNorm => RelatorioServicoDia.normalizeDate(_dia);
 
-  bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   String _fmtData(DateTime d) {
     final dd = d.day.toString().padLeft(2, '0');
@@ -73,7 +78,7 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
       lastDate: DateTime(hoje.year + 2),
       helpText: 'Selecione o dia',
     );
-    if (picked != null) setState(() => _dia = picked);
+    if (picked != null) _trocarDia(picked);
   }
 
   void _gerarResumoDoDia() {
@@ -81,7 +86,9 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
 
     if (_cacheDia == null || !_sameDay(_cacheDia!, diaNorm)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Aguarde o carregamento dos relatórios do dia.')),
+        const SnackBar(
+          content: Text('Aguarde o carregamento dos relatórios do dia.'),
+        ),
       );
       return;
     }
@@ -125,12 +132,15 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
       }
 
       if (rel.eventos.isNotEmpty) {
-        final tipos = rel.eventos.map((e) => e.tipo.trim()).toSet().toList()..sort();
+        final tipos = rel.eventos.map((e) => e.tipo.trim()).toSet().toList()
+          ..sort();
         sb.writeln('Eventos: ${tipos.join(', ')}');
       }
 
       if ((rel.pendenciasProximoServico ?? '').trim().isNotEmpty) {
-        sb.writeln('Pendências: ${_truncate(rel.pendenciasProximoServico!, 120)}');
+        sb.writeln(
+          'Pendências: ${_truncate(rel.pendenciasProximoServico!, 120)}',
+        );
       }
 
       if ((rel.problemasOperacionais ?? '').trim().isNotEmpty) {
@@ -156,7 +166,10 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
           child: SingleChildScrollView(
             child: SelectableText(
               texto,
-              style: TextStyle(color: cs.onSurface.withValues(alpha: 0.88), height: 1.25),
+              style: TextStyle(
+                color: cs.onSurface.withValues(alpha: 0.88),
+                height: 1.25,
+              ),
             ),
           ),
         ),
@@ -167,7 +180,9 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
               if (!mounted) return;
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Resumo copiado para a área de transferência.')),
+                const SnackBar(
+                  content: Text('Resumo copiado para a área de transferência.'),
+                ),
               );
             },
             child: const Text('Copiar'),
@@ -181,145 +196,184 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
     );
   }
 
+  // Consulta guardada: só é refeita quando o dia muda.
+  late Stream<List<RelatorioServicoDia>> _stream = _service.listarPorDia(
+    _diaNorm,
+  );
+
+  void _trocarDia(DateTime d) {
+    setState(() {
+      _dia = d;
+      _stream = _service.listarPorDia(_diaNorm);
+    });
+  }
+
+  String _tituloDia() {
+    final hoje = RelatorioServicoDia.normalizeDate(DateTime.now());
+    final dias = _diaNorm.difference(hoje).inDays;
+    final base = _fmtData(_diaNorm);
+    if (dias == 0) return 'Hoje, $base';
+    if (dias == -1) return 'Ontem, $base';
+    return base;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    final titleStyle = (theme.textTheme.titleLarge ?? const TextStyle()).copyWith(
-      color: cs.onSurface,
-      fontWeight: FontWeight.w900,
-    );
-
-    final subtitleStyle = (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
-      color: cs.onSurface.withValues(alpha: 0.78),
-      height: 1.25,
-    );
-
-
-    final headerPillText = (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
-      color: cs.onSurface,
-      fontWeight: FontWeight.w800,
-    );
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Relatórios do dia'),
         actions: [
           IconButton(
             onPressed: _pickDia,
-            icon: const Icon(Icons.calendar_month),
+            icon: const Icon(Icons.calendar_month_outlined),
             tooltip: 'Selecionar dia',
-          ),
-          IconButton(
-            onPressed: _gerarResumoDoDia,
-            icon: const Icon(Icons.summarize_outlined),
-            tooltip: 'Gerar resumo do dia',
           ),
         ],
       ),
-      body: Container(
-        color: theme.scaffoldBackgroundColor,
-        child: StreamBuilder<List<RelatorioServicoDia>>(
-          stream: _service.listarPorDia(_diaNorm),
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Erro ao carregar relatórios:\n${snap.error}',
-                    style: subtitleStyle,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              );
-            }
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const RelatorioServicoDiaFormPage(),
+          ),
+        ),
+        icon: const Icon(Icons.note_add_outlined),
+        label: const Text('Novo relatório'),
+      ),
+      body: StreamBuilder<List<RelatorioServicoDia>>(
+        stream: _stream,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return EvaEmptyState(
+              icone: Icons.error_outline,
+              titulo: 'Erro ao carregar relatórios',
+              texto: '${snap.error}',
+            );
+          }
 
-            final loading = snap.connectionState == ConnectionState.waiting && !snap.hasData;
-            final list = snap.data ?? const <RelatorioServicoDia>[];
+          final loading =
+              snap.connectionState == ConnectionState.waiting && !snap.hasData;
+          final list = snap.data ?? const <RelatorioServicoDia>[];
 
-            // atualiza cache para o botão "Gerar resumo do dia"
+          // atualiza cache para o botão "Gerar resumo do dia"
+          if (!loading) {
             _cacheRelatorios = list;
             _cacheDia = _diaNorm;
+          }
 
-            final map = <String, RelatorioServicoDia>{};
-            for (final r in list) {
-              map[r.guarnicaoKey] = r;
-            }
+          final map = <String, RelatorioServicoDia>{};
+          for (final r in list) {
+            map[r.guarnicaoKey] = r;
+          }
+          final enviados = guarnicoes
+              .where(
+                (g) => map.containsKey(
+                  RelatorioServicoDia.normalizeGuarnicaoKey(g),
+                ),
+              )
+              .length;
 
-            return SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
+          var visitas = 0;
+          var desc = 0;
+          for (final r in list) {
+            visitas += r.resumoAuto?.visitasTotal ?? 0;
+            desc += r.resumoAuto?.descumprimentos ?? 0;
+          }
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            children: [
+              Row(
                 children: [
-                  // ===== Header =====
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: cs.surface.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: cs.outline.withValues(alpha: 0.45)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Dia selecionado', style: subtitleStyle),
-                              const SizedBox(height: 4),
-                              Text(_fmtData(_diaNorm), style: titleStyle),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: cs.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: cs.outline.withValues(alpha: 0.45)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.list_alt, color: cs.onSurface.withValues(alpha: 0.92), size: 18),
-                              const SizedBox(width: 8),
-                              Text('${list.length}', style: headerPillText),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  IconButton(
+                    tooltip: 'Dia anterior',
+                    onPressed: () =>
+                        _trocarDia(_dia.subtract(const Duration(days: 1))),
+                    icon: const Icon(Icons.chevron_left),
                   ),
-
-                  const SizedBox(height: 12),
-
-                  if (loading)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _pickDia,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          _tituloDia(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.fontHeading,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: EvaColors.text,
+                          ),
                         ),
                       ),
                     ),
-
-                  // ===== Cards por guarnição =====
-                  for (final g in guarnicoes) _buildGuarnicaoCard(context, g, map),
-
-                  const SizedBox(height: 8),
-
-                  // Dica visual (não muda lógica)
-                  Text(
-                    'Toque em uma guarnição para ver o relatório. Se não houver, use “Criar”.',
-                    style: subtitleStyle,
+                  ),
+                  IconButton(
+                    tooltip: 'Próximo dia',
+                    onPressed: () =>
+                        _trocarDia(_dia.add(const Duration(days: 1))),
+                    icon: const Icon(Icons.chevron_right),
                   ),
                 ],
               ),
-            );
-          },
-        ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Numero(
+                      valor: '$enviados/${guarnicoes.length}',
+                      rotulo: 'Enviados',
+                      fundo: EvaColors.primarySoft,
+                      cor: EvaColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _Numero(
+                      valor: '$visitas',
+                      rotulo: 'Visitas',
+                      fundo: EvaColors.successSoft,
+                      cor: EvaColors.success,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _Numero(
+                      valor: '$desc',
+                      rotulo: 'Descumpr.',
+                      fundo: EvaColors.dangerSoft,
+                      cor: EvaColors.danger,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Expanded(child: EvaSectionTitle('Guarnições')),
+                  TextButton.icon(
+                    onPressed: loading ? null : _gerarResumoDoDia,
+                    icon: const Icon(Icons.summarize_outlined, size: 18),
+                    label: const Text('Resumo do dia'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                for (final g in guarnicoes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _buildGuarnicaoCard(context, g, map),
+                  ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -329,123 +383,37 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
     String guarnicaoLabel,
     Map<String, RelatorioServicoDia> map,
   ) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: cs.outline.withValues(alpha: 0.45)),
-    );
-
-    final titleStyle = (theme.textTheme.titleMedium ?? const TextStyle()).copyWith(
-      color: cs.onSurface,
-      fontWeight: FontWeight.w800,
-    );
-
-    final subtitleStyle = (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
-      color: cs.onSurface.withValues(alpha: 0.78),
-      height: 1.25,
-    );
-
-    final chipStyle = (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
-      color: cs.onSurface,
-      fontWeight: FontWeight.w700,
-    );
-
-    Chip _chip(String text, {IconData? icon}) {
-      return Chip(
-        backgroundColor: cs.surfaceVariant.withValues(alpha: 0.55),
-        side: BorderSide(color: cs.outline.withValues(alpha: 0.35)),
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: cs.onSurface.withValues(alpha: 0.90)),
-              const SizedBox(width: 6),
-            ],
-            Text(text, style: chipStyle),
-          ],
-        ),
-      );
-    }
-
     final key = RelatorioServicoDia.normalizeGuarnicaoKey(guarnicaoLabel);
     final rel = map[key];
+    final enviado = rel != null;
+    final resumo = rel?.resumoAuto;
 
-    if (rel == null) {
-      return Card(
-        elevation: 0,
-        color: cs.surface,
-        shape: cardShape,
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: cs.surfaceVariant.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: cs.outline.withValues(alpha: 0.35)),
-                ),
-                child: Icon(Icons.shield_outlined, color: cs.onSurface.withValues(alpha: 0.92)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(guarnicaoLabel, style: titleStyle),
-                    const SizedBox(height: 4),
-                    Text('Sem relatório registrado.', style: subtitleStyle),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.tonal(
-                onPressed: () {
-                  // OPÇÃO A: abre o formulário vazio, sem pré-selecionar guarnição/data
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const RelatorioServicoDiaFormPage()),
-                  );
-                },
-                child: const Text('Criar'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final resumo = rel.resumoAuto;
-
-    return Card(
-      elevation: 0,
-      color: cs.surface,
-      shape: cardShape,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: EvaColors.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => RelatorioServicoDiaViewPage(relatorio: rel)),
-          );
-        },
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => enviado
+                ? RelatorioServicoDiaViewPage(relatorio: rel)
+                : const RelatorioServicoDiaFormPage(),
+          ),
+        ),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: cs.outline.withValues(alpha: 0.35)),
-                ),
-                child: Icon(Icons.description_outlined, color: cs.onSurface.withValues(alpha: 0.92)),
+              EvaIconSquare(
+                icone: enviado
+                    ? Icons.description_outlined
+                    : Icons.shield_outlined,
+                fundo: enviado ? EvaColors.primarySoft : EvaColors.neutralSoft,
+                cor: enviado ? EvaColors.primary : EvaColors.textMuted,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -454,46 +422,119 @@ class _RelatorioServicoDiaListPageState extends State<RelatorioServicoDiaListPag
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text(rel.guarnicao, style: titleStyle)),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Atual.: ${_fmtHora(rel.atualizadoEm)}',
-                          style: (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
-                            color: cs.onSurface.withValues(alpha: 0.70),
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            enviado ? rel.guarnicao : guarnicaoLabel,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: EvaColors.text,
+                            ),
                           ),
                         ),
+                        enviado
+                            ? EvaBadge(
+                                'Enviado ${_fmtHora(rel.atualizadoEm)}',
+                                tom: EvaTom.sucesso,
+                                icone: Icons.check_circle_outline,
+                              )
+                            : const EvaBadge('Pendente', tom: EvaTom.alerta),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text('CMT: ${rel.comandanteGuarnicao}', style: subtitleStyle),
-
-                    if (resumo != null) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _chip('Visitas: ${resumo.visitasTotal}', icon: Icons.directions_walk),
-                          _chip('Desc.: ${resumo.descumprimentos}', icon: Icons.warning_amber_rounded),
-                          _chip(
-                            'Agenda: ${resumo.agendaRealizada}/${resumo.agendaPlanejada}',
-                            icon: Icons.event_available,
-                          ),
-                        ],
+                    Text(
+                      enviado
+                          ? 'CMT: ${rel.comandanteGuarnicao}'
+                          : 'Sem relatório registrado. Toque para criar.',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: EvaColors.textMuted,
                       ),
-                    ] else ...[
-                      const SizedBox(height: 8),
-                      _chip('Resumo automático: —', icon: Icons.info_outline),
+                    ),
+                    if (enviado) ...[
+                      const SizedBox(height: 10),
+                      if (resumo != null)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            EvaBadge(
+                              '${resumo.visitasTotal} visitas',
+                              tom: EvaTom.roxo,
+                              icone: Icons.directions_walk,
+                            ),
+                            EvaBadge(
+                              '${resumo.descumprimentos} descump.',
+                              tom: resumo.descumprimentos > 0
+                                  ? EvaTom.perigo
+                                  : EvaTom.neutro,
+                              icone: Icons.warning_amber_rounded,
+                            ),
+                            EvaBadge(
+                              'Agenda ${resumo.agendaRealizada}/${resumo.agendaPlanejada}',
+                              icone: Icons.event_available,
+                            ),
+                          ],
+                        )
+                      else
+                        const EvaBadge(
+                          'Sem resumo automático',
+                          icone: Icons.info_outline,
+                        ),
                     ],
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: cs.onSurface.withValues(alpha: 0.92)),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Numero extends StatelessWidget {
+  final String valor;
+  final String rotulo;
+  final Color fundo;
+  final Color cor;
+
+  const _Numero({
+    required this.valor,
+    required this.rotulo,
+    required this.fundo,
+    required this.cor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      decoration: BoxDecoration(
+        color: fundo,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            valor,
+            style: TextStyle(
+              fontFamily: AppTheme.fontHeading,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: cor,
+            ),
+          ),
+          Text(
+            rotulo,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cor,
+            ),
+          ),
+        ],
       ),
     );
   }

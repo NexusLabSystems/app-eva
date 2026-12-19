@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../app_theme.dart';
 import '../models/relatorio_servico_dia.dart';
+import '../ui/eva_widgets.dart';
 import 'relatorio_servico_dia_form_page.dart';
 
 class RelatorioServicoDiaViewPage extends StatelessWidget {
@@ -15,65 +18,29 @@ class RelatorioServicoDiaViewPage extends StatelessWidget {
     return '$dd/$mm/$yy';
   }
 
+  String _fmtHora(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${d.hour.toString().padLeft(2, '0')}:'
+        '${d.minute.toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = relatorio;
+    final resumo = r.resumoAuto;
+    final km = (r.kmInicial != null && r.kmFinal != null)
+        ? ' (${r.kmFinal! - r.kmInicial!} km rodados)'
+        : '';
 
-    // ===== Ajuste SOMENTE VISUAL: garante contraste com o tema global =====
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    final bg = theme.scaffoldBackgroundColor;
-
-    final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: cs.outline.withValues(alpha: 0.45)),
-    );
-
-    final titleStyle = theme.textTheme.titleMedium?.copyWith(
-          color: cs.onSurface,
-          fontWeight: FontWeight.w800,
-        ) ??
-        TextStyle(color: cs.onSurface, fontWeight: FontWeight.w800);
-
-    final sectionTitleStyle = theme.textTheme.titleSmall?.copyWith(
-          color: cs.onSurface,
-          fontWeight: FontWeight.w800,
-        ) ??
-        TextStyle(color: cs.onSurface, fontWeight: FontWeight.w800);
-
-    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
-          color: cs.onSurface.withValues(alpha: 0.86),
-          height: 1.25,
-        ) ??
-        TextStyle(color: cs.onSurface.withValues(alpha: 0.86), height: 1.25);
-
-    final mutedStyle = theme.textTheme.bodySmall?.copyWith(
-          color: cs.onSurface.withValues(alpha: 0.78),
-          height: 1.25,
-        ) ??
-        TextStyle(color: cs.onSurface.withValues(alpha: 0.78), height: 1.25);
-
-    final chipLabelStyle = theme.textTheme.labelLarge?.copyWith(
-          color: cs.onSurface,
-          fontWeight: FontWeight.w700,
-        ) ??
-        TextStyle(color: cs.onSurface, fontWeight: FontWeight.w700);
-
-    final tileTheme = ListTileThemeData(
-      textColor: cs.onSurface,
-      iconColor: cs.onSurface.withValues(alpha: 0.92),
-    );
+    const corpo = TextStyle(fontSize: 14, height: 1.35, color: EvaColors.text);
+    const vazio = TextStyle(fontSize: 13.5, color: EvaColors.textMuted);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detalhe do relatório'),
+        title: const Text('Relatório de serviço'),
         actions: [
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: cs.primary,
-              textStyle: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -81,209 +48,295 @@ class RelatorioServicoDiaViewPage extends StatelessWidget {
                 ),
               );
             },
-            child: const Text('Editar'),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Editar'),
           ),
         ],
       ),
-      body: Container(
-        color: bg, // somente visual
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: cs.onSurface),
-          child: ListView(
-            padding: const EdgeInsets.all(12),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          // Cabeçalho
+          Row(
             children: [
-              Card(
-                elevation: 0,
-                color: cs.surface,
-                shape: cardShape,
-                child: ListTileTheme(
-                  data: tileTheme,
-                  child: ListTile(
-                    title: Text(
-                      '${r.guarnicao} • ${_fmtEpoch(r.dataServico)}',
-                      style: titleStyle,
-                    ),
-                    subtitle: Text('CMT: ${r.comandanteGuarnicao}', style: mutedStyle),
-                  ),
-                ),
+              const EvaIconSquare(
+                icone: Icons.description_outlined,
+                tamanho: 48,
               ),
-              const SizedBox(height: 12),
-
-              Card(
-                elevation: 0,
-                color: cs.surface,
-                shape: cardShape,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Serviço', style: sectionTitleStyle),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Viatura: ${r.prefixoViatura} • Placa: ${r.placaViatura}',
-                        style: bodyStyle,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.guarnicao,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontHeading,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: EvaColors.text,
                       ),
-                      Text(
-                        'KM: ${r.kmInicial ?? "—"} → ${r.kmFinal ?? "—"}',
-                        style: bodyStyle,
+                    ),
+                    Text(
+                      '${_fmtEpoch(r.dataServico)} · CMT: ${r.comandanteGuarnicao}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: EvaColors.textMuted,
                       ),
-                      if ((r.efetivo ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text('Efetivo:\n${r.efetivo}', style: bodyStyle),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              if (r.resumoAuto != null)
-                Card(
-                  elevation: 0,
-                  color: cs.surface,
-                  shape: cardShape,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('Resumo automático', style: sectionTitleStyle),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            Chip(
-                              backgroundColor: cs.surface.withValues(alpha: 0.55),
-                              side: BorderSide(color: cs.outline.withValues(alpha: 0.35)),
-                              label: Text(
-                                'Visitas: ${r.resumoAuto!.visitasTotal}',
-                                style: chipLabelStyle,
-                              ),
-                            ),
-                            Chip(
-                              backgroundColor: cs.surface.withValues(alpha: 0.55),
-                              side: BorderSide(color: cs.outline.withValues(alpha: 0.35)),
-                              label: Text(
-                                'Desc.: ${r.resumoAuto!.descumprimentos}',
-                                style: chipLabelStyle,
-                              ),
-                            ),
-                            Chip(
-                              backgroundColor: cs.surface.withValues(alpha: 0.55),
-                              side: BorderSide(color: cs.outline.withValues(alpha: 0.35)),
-                              label: Text(
-                                'Agenda: ${r.resumoAuto!.agendaRealizada}/${r.resumoAuto!.agendaPlanejada}',
-                                style: chipLabelStyle,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
                     ),
-                  ),
-                ),
-
-              const SizedBox(height: 12),
-
-              Card(
-                elevation: 0,
-                color: cs.surface,
-                shape: cardShape,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Ações/alterações', style: sectionTitleStyle),
-                      const SizedBox(height: 8),
-                      if (r.acoes.isEmpty)
-                        Text('Nenhuma ação registrada.', style: mutedStyle)
-                      else
-                        for (final a in r.acoes)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              '• ${a.tipo}'
-                              '${a.quantidade != null ? " (Qtd: ${a.quantidade})" : ""}'
-                              '${(a.detalhe ?? "").isNotEmpty ? "\n  - ${a.detalhe}" : ""}',
-                              style: bodyStyle,
-                            ),
-                          ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
-
-              const SizedBox(height: 12),
-
-              Card(
-                elevation: 0,
-                color: cs.surface,
-                shape: cardShape,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Eventos excepcionais', style: sectionTitleStyle),
-                      const SizedBox(height: 8),
-                      if (r.eventos.isEmpty)
-                        Text('Nenhum evento registrado.', style: mutedStyle)
-                      else
-                        for (final e in r.eventos)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              '• ${e.tipo}\n  - ${e.descricao}',
-                              style: bodyStyle,
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              EvaBadge(
+                'Atualizado às ${_fmtHora(r.atualizadoEm)}',
+                tom: EvaTom.sucesso,
+                icone: Icons.check_circle_outline,
               ),
-
-              const SizedBox(height: 12),
-
-              if ((r.observacoesGerais ?? '').isNotEmpty ||
-                  (r.pendenciasProximoServico ?? '').isNotEmpty ||
-                  (r.problemasOperacionais ?? '').isNotEmpty)
-                Card(
-                  elevation: 0,
-                  color: cs.surface,
-                  shape: cardShape,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if ((r.observacoesGerais ?? '').isNotEmpty) ...[
-                          Text('Observações', style: sectionTitleStyle),
-                          const SizedBox(height: 6),
-                          Text(r.observacoesGerais!, style: bodyStyle),
-                          const SizedBox(height: 12),
-                        ],
-                        if ((r.pendenciasProximoServico ?? '').isNotEmpty) ...[
-                          Text('Pendências', style: sectionTitleStyle),
-                          const SizedBox(height: 6),
-                          Text(r.pendenciasProximoServico!, style: bodyStyle),
-                          const SizedBox(height: 12),
-                        ],
-                        if ((r.problemasOperacionais ?? '').isNotEmpty) ...[
-                          Text('Problemas operacionais', style: sectionTitleStyle),
-                          const SizedBox(height: 6),
-                          Text(r.problemasOperacionais!, style: bodyStyle),
-                        ],
-                      ],
-                    ),
-                  ),
+              if (r.resumoConfere == false)
+                const EvaBadge(
+                  'Resumo com divergência',
+                  tom: EvaTom.alerta,
+                  icone: Icons.error_outline,
                 ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+
+          if (resumo != null) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _Numero(
+                    valor: '${resumo.visitasTotal}',
+                    rotulo: 'Visitas',
+                    fundo: EvaColors.primarySoft,
+                    cor: EvaColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _Numero(
+                    valor: '${resumo.descumprimentos}',
+                    rotulo: 'Descumpr.',
+                    fundo: resumo.descumprimentos > 0
+                        ? EvaColors.dangerSoft
+                        : EvaColors.neutralSoft,
+                    cor: resumo.descumprimentos > 0
+                        ? EvaColors.danger
+                        : EvaColors.textMuted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _Numero(
+                    valor:
+                        '${resumo.agendaRealizada}/${resumo.agendaPlanejada}',
+                    rotulo: 'Agenda',
+                    fundo: EvaColors.successSoft,
+                    cor: EvaColors.success,
+                  ),
+                ),
+              ],
+            ),
+            if ((r.justificativaDivergencia ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Divergência: ${r.justificativaDivergencia}',
+                style: const TextStyle(fontSize: 13, color: EvaColors.warning),
+              ),
+            ],
+            const SizedBox(height: 12),
+          ],
+
+          EvaSectionCard(
+            titulo: 'Serviço',
+            icone: Icons.local_police_outlined,
+            child: Column(
+              children: [
+                EvaInfoRow('Viatura', r.prefixoViatura),
+                EvaInfoRow('Placa', r.placaViatura),
+                EvaInfoRow(
+                  'KM',
+                  '${r.kmInicial ?? "—"} → ${r.kmFinal ?? "—"}$km',
+                ),
+                if ((r.efetivo ?? '').isNotEmpty)
+                  EvaInfoRow('Efetivo', r.efetivo),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          EvaSectionCard(
+            titulo: 'Ações e alterações',
+            icone: Icons.checklist,
+            child: r.acoes.isEmpty
+                ? const Text('Nenhuma ação registrada.', style: vazio)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final a in r.acoes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(
+                                  Icons.check_circle,
+                                  size: 18,
+                                  color: EvaColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      a.quantidade != null
+                                          ? '${a.tipo} (${a.quantidade})'
+                                          : a.tipo,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: EvaColors.text,
+                                      ),
+                                    ),
+                                    if ((a.detalhe ?? '').isNotEmpty)
+                                      Text(
+                                        a.detalhe!,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          color: EvaColors.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 12),
+
+          EvaSectionCard(
+            titulo: 'Eventos excepcionais',
+            icone: Icons.report_outlined,
+            child: r.eventos.isEmpty
+                ? const Text('Nenhum evento registrado.', style: vazio)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final e in r.eventos)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              EvaBadge(
+                                e.tipo,
+                                tom: EvaTom.alerta,
+                                icone: Icons.bolt,
+                              ),
+                              if (e.inicio != null || e.fim != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '${e.inicio != null ? _fmtHora(e.inicio!) : "—"}'
+                                    ' às ${e.fim != null ? _fmtHora(e.fim!) : "—"}',
+                                    style: vazio,
+                                  ),
+                                ),
+                              const SizedBox(height: 4),
+                              Text(e.descricao, style: corpo),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+
+          if ((r.observacoesGerais ?? '').isNotEmpty) ...[
+            const SizedBox(height: 12),
+            EvaSectionCard(
+              titulo: 'Observações',
+              icone: Icons.notes,
+              child: Text(r.observacoesGerais!, style: corpo),
+            ),
+          ],
+          if ((r.pendenciasProximoServico ?? '').isNotEmpty) ...[
+            const SizedBox(height: 12),
+            EvaSectionCard(
+              titulo: 'Pendências para o próximo serviço',
+              icone: Icons.pending_actions,
+              child: Text(r.pendenciasProximoServico!, style: corpo),
+            ),
+          ],
+          if ((r.problemasOperacionais ?? '').isNotEmpty) ...[
+            const SizedBox(height: 12),
+            EvaSectionCard(
+              titulo: 'Problemas operacionais',
+              icone: Icons.build_outlined,
+              child: Text(r.problemasOperacionais!, style: corpo),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Numero extends StatelessWidget {
+  final String valor;
+  final String rotulo;
+  final Color fundo;
+  final Color cor;
+
+  const _Numero({
+    required this.valor,
+    required this.rotulo,
+    required this.fundo,
+    required this.cor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      decoration: BoxDecoration(
+        color: fundo,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            valor,
+            style: TextStyle(
+              fontFamily: AppTheme.fontHeading,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: cor,
+            ),
+          ),
+          Text(
+            rotulo,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cor,
+            ),
+          ),
+        ],
       ),
     );
   }
