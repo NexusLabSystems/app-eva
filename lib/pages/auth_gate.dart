@@ -8,7 +8,7 @@ import '../services/fcm_service.dart'; // ← NOVO
 
 import 'access_pending_page.dart';
 import 'complete_profile_page.dart';
-import 'home_dashboard_page.dart';
+import 'main_shell_page.dart';
 import 'login_page.dart';
 import 'session_scope.dart';
 
@@ -148,7 +148,7 @@ class _ProfileGateState extends State<_ProfileGate> {
           );
         }
 
-        return SessionScope(profile: profile, child: const HomeDashboardPage());
+        return SessionScope(profile: profile, child: const MainShellPage());
       },
     );
   }

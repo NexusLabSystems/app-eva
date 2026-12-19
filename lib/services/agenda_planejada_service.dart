@@ -1,10 +1,11 @@
 // lib/services/agenda_planejada_service.dart
 
+import 'app_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/agenda_planejada.dart';
 
 class AgendaPlanejadaService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db = AppFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _colecao =>
       _db.collection('agendas_planejadas');

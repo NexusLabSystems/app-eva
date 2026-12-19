@@ -1,3 +1,4 @@
+import '../services/app_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ class AdminUsersPage extends StatefulWidget {
 }
 
 class _AdminUsersPageState extends State<AdminUsersPage> {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db = AppFirestore.instance;
   final UserProfileService _profiles = UserProfileService();
 
   final TextEditingController _searchCtrl = TextEditingController();

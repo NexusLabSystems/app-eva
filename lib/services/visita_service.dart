@@ -1,8 +1,9 @@
+import 'app_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/visita.dart';
 
 class VisitaService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db = AppFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _colecao =>
       _db.collection('visitas');

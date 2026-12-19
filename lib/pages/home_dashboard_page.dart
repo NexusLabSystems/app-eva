@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../services/assistida_service.dart';
@@ -18,11 +19,17 @@ import 'relatorio_servico_dia_form_page.dart';
 import 'relatorio_servico_dia_list_page.dart';
 import 'admin_users_page.dart';
 import 'session_scope.dart';
+import '../app_theme.dart';
+import '../ui/eva_widgets.dart';
 
 enum PeriodoVisita { total, ultimos7Dias, Definir }
 
 class HomeDashboardPage extends StatefulWidget {
-  const HomeDashboardPage({super.key});
+  /// Troca de aba na barra de baixo (Agenda = 1, Assistidas = 2, Mapa = 3).
+  /// Quando nulo, os atalhos abrem a tela por cima.
+  final ValueChanged<int>? onIrParaAba;
+
+  const HomeDashboardPage({super.key, this.onIrParaAba});
 
   @override
   State<HomeDashboardPage> createState() => _HomeDashboardPageState();
@@ -112,9 +119,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   String _labelPeriodoCurto() {
     switch (_periodoSelecionado) {
       case PeriodoVisita.total:
-        return 'Total';
+        return 'desde o início';
       case PeriodoVisita.ultimos7Dias:
-        return 'Últimos 7 dias';
+        return 'últimos 7 dias';
       case PeriodoVisita.Definir:
         if (_dataInicioCustom != null && _dataFimCustom != null) {
           return '${_formatarDataCurta(_dataInicioCustom!)} a '
@@ -149,456 +156,337 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     }
   }
 
+  static const _diasSemana = [
+    'segunda-feira',
+    'terça-feira',
+    'quarta-feira',
+    'quinta-feira',
+    'sexta-feira',
+    'sábado',
+    'domingo',
+  ];
+  static const _meses = [
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro',
+  ];
+
+  String _hojeExtenso() {
+    final d = DateTime.now();
+    return '${_diasSemana[d.weekday - 1]}, ${d.day} de ${_meses[d.month - 1]}';
+  }
+
+  String _papel(String role) {
+    switch (role) {
+      case 'admin':
+        return 'Admin';
+      case 'gestor':
+        return 'Gestor';
+      default:
+        return 'Guarnição';
+    }
+  }
+
+  void _abrir(Widget pagina) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => pagina));
+  }
+
+  /// Vai para a aba da barra de baixo, ou abre a tela por cima se não houver
+  /// barra (ex.: em testes).
+  void _abrirAba(int aba, Widget pagina) {
+    final irPara = widget.onIrParaAba;
+    if (irPara != null) {
+      irPara(aba);
+    } else {
+      _abrir(pagina);
+    }
+  }
+
+  void _mudarPeriodo(PeriodoVisita p) {
+    if (p == PeriodoVisita.Definir) {
+      _selecionarPeriodoDefinir();
+      return;
+    }
+    setState(() {
+      _periodoSelecionado = p;
+      _recarregarTotais();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
     final session = SessionScope.of(context);
-    final cs = tema.colorScheme;
-    final isDark = tema.brightness == Brightness.dark;
+    final nome = (session.nomeGuerra ?? '').trim();
 
-    // Paleta local (apenas visual) para elevar contraste e consistência do dashboard.
-    final pageBg = isDark ? const Color(0xFF0B0D12) : cs.surface;
-    final sectionBg = isDark
-        ? const Color(0xFF10131A)
-        : cs.surfaceContainerHighest;
-    final sectionBorder = isDark
-        ? Colors.white.withOpacity(0.06)
-        : Colors.black.withOpacity(0.08);
-    final chipBg = isDark ? const Color(0xFF0F1117) : cs.surfaceContainerLow;
-    final chipSelectedBg = isDark
-        ? cs.primary.withOpacity(0.20)
-        : cs.primaryContainer;
-    final chipBorder = isDark
-        ? Colors.white.withOpacity(0.10)
-        : Colors.black.withOpacity(0.12);
-
-    return Scaffold(
-      backgroundColor: pageBg,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: pageBg,
-        title: Text(
-          'Painel Operacional',
-          style: tema.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.2,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Sair',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-            },
-          ),
-        ],
+    final atalhos = <EvaQuickTile>[
+      EvaQuickTile(
+        icone: Icons.event_available_outlined,
+        rotulo: 'Agenda do dia',
+        onTap: () => _abrirAba(1, const GuarnicaoAgendaPage()),
       ),
-      body: FutureBuilder<_Totais>(
-        future: _totaisFuture,
-        builder: (context, totaisSnapshot) {
-          if (!totaisSnapshot.hasData && !totaisSnapshot.hasError) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (totaisSnapshot.hasError && !totaisSnapshot.hasData) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
+      EvaQuickTile(
+        icone: Icons.groups_outlined,
+        rotulo: 'Assistidas',
+        onTap: () => _abrirAba(2, const AssistidaListPage()),
+      ),
+      EvaQuickTile(
+        icone: Icons.person_outline,
+        rotulo: 'Autores',
+        onTap: () => _abrir(const AutorListPage()),
+      ),
+      EvaQuickTile(
+        icone: Icons.note_add_outlined,
+        rotulo: 'Relatório do dia',
+        onTap: () => _abrir(const RelatorioServicoDiaFormPage()),
+      ),
+      EvaQuickTile(
+        icone: Icons.map_outlined,
+        rotulo: 'Mapa',
+        onTap: () => _abrirAba(3, const MapaAssistidasPage()),
+      ),
+      EvaQuickTile(
+        icone: Icons.link,
+        rotulo: 'Vínculos',
+        onTap: () => _abrir(const VinculoAssistidaAutorPage()),
+      ),
+      if (!session.isGuarnicao) ...[
+        EvaQuickTile(
+          icone: Icons.task_alt,
+          rotulo: 'Visitas',
+          onTap: () => _abrir(const VisitaListPage()),
+        ),
+        EvaQuickTile(
+          icone: Icons.share_location_outlined,
+          rotulo: 'Mapa de visitas',
+          onTap: () => _abrir(const MapaVisitasPage()),
+        ),
+        EvaQuickTile(
+          icone: Icons.edit_calendar_outlined,
+          rotulo: 'Planejar escala',
+          onTap: () => _abrir(const GuarnicaoPlanejadaPage()),
+        ),
+        EvaQuickTile(
+          icone: Icons.list_alt,
+          rotulo: 'Relatórios',
+          onTap: () => _abrir(const RelatorioServicoDiaListPage()),
+        ),
+      ],
+      if (session.isAdmin)
+        EvaQuickTile(
+          icone: Icons.admin_panel_settings_outlined,
+          rotulo: 'Usuários',
+          onTap: () => _abrir(const AdminUsersPage()),
+        ),
+    ];
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: RefreshIndicator(
+          onRefresh: () async {
+            setState(_recarregarTotais);
+            await _totaisFuture.catchError((_) => const _Totais.vazio());
+          },
+          child: ListView(
+            padding: EdgeInsets.zero,
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              EvaHeaderBand(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  MediaQuery.paddingOf(context).top + 16,
+                  20,
+                  22,
+                ),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Erro ao carregar o painel: ${totaisSnapshot.error}',
-                      textAlign: TextAlign.center,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'PATRULHA MARIA DA PENHA · 3º BPM',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.2,
+                                  color: EvaColors.onHeaderMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                nome.isEmpty ? 'Olá!' : 'Olá, $nome',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.fontHeading,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.4,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${_papel(session.role)} · ${_hojeExtenso()}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: EvaColors.onHeaderMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: IconButton(
+                            tooltip: 'Sair',
+                            style: IconButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: const BorderSide(
+                                  color: EvaColors.headerBorder,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.logout, size: 20),
+                            onPressed: _confirmarSaida,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () => setState(_recarregarTotais),
-                      child: const Text('Tentar de novo'),
+                    const SizedBox(height: 16),
+                    EvaHeaderSegmented<PeriodoVisita>(
+                      itens: [
+                        (PeriodoVisita.total, 'Total'),
+                        (PeriodoVisita.ultimos7Dias, '7 dias'),
+                        (
+                          PeriodoVisita.Definir,
+                          _periodoSelecionado == PeriodoVisita.Definir &&
+                                  _dataInicioCustom != null
+                              ? _labelPeriodoCurto()
+                              : 'Período…',
+                        ),
+                      ],
+                      selecionado: _periodoSelecionado,
+                      onChanged: _mudarPeriodo,
+                    ),
+                    const SizedBox(height: 16),
+                    FutureBuilder<_Totais>(
+                      future: _totaisFuture,
+                      builder: (context, snap) {
+                        if (snap.hasError && !snap.hasData) {
+                          return _ErroTotais(
+                            onTentar: () => setState(_recarregarTotais),
+                          );
+                        }
+                        final t = snap.data;
+                        String n(int? v) => v == null ? '…' : v.toString();
+                        final periodo = _labelPeriodoCurto();
+                        return _GradeKpis(
+                          cartoes: [
+                            EvaKpiCard(
+                              rotulo: 'Assistidas',
+                              valor: n(t?.assistidas),
+                              detalhe: 'cadastradas',
+                              icone: Icons.groups_outlined,
+                            ),
+                            EvaKpiCard(
+                              rotulo: 'Autores',
+                              valor: n(t?.autores),
+                              detalhe: 'cadastrados',
+                              icone: Icons.person_outline,
+                            ),
+                            EvaKpiCard(
+                              rotulo: 'Visitas',
+                              valor: n(t?.visitasPeriodo),
+                              detalhe: periodo,
+                              icone: Icons.task_alt,
+                            ),
+                            EvaKpiCard(
+                              rotulo: 'Descumprimentos',
+                              valor: n(t?.descumprimentosPeriodo),
+                              detalhe: periodo,
+                              icone: Icons.warning_amber_rounded,
+                              alerta: true,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
-            );
-          }
-
-          final totais = totaisSnapshot.data!;
-          final totalAssistidas = totais.assistidas;
-          final totalAutores = totais.autores;
-          final totalVisitasPeriodo = totais.visitasPeriodo;
-          final totalDescumprimentosPeriodo = totais.descumprimentosPeriodo;
-
-          return RefreshIndicator(
-            onRefresh: () async {
-              setState(_recarregarTotais);
-              await _totaisFuture;
-            },
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: sectionBg,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: sectionBorder),
-                      boxShadow: [
-                        BoxShadow(
-                          blurRadius: 18,
-                          offset: const Offset(0, 10),
-                          color: Colors.black.withOpacity(isDark ? 0.40 : 0.08),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Patrulha Maria da Penha',
-                          style: tema.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Dashboard Operacional da aplicação Eva -   3º BPM.',
-                          style: tema.textTheme.bodyMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Período das visitas',
-                          style: tema.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const EvaSectionTitle('Acesso rápido'),
+                    const SizedBox(height: 12),
+                    LayoutBuilder(
+                      builder: (context, c) {
+                        const gap = 10.0;
+                        final largura = (c.maxWidth - gap * 2) / 3;
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
                           children: [
-                            FilterChip(
-                              label: const Text('Total'),
-                              selected:
-                                  _periodoSelecionado == PeriodoVisita.total,
-                              showCheckmark: false,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
+                            for (final a in atalhos)
+                              SizedBox(
+                                width: largura,
+                                height: 96,
+                                child: a,
                               ),
-                              backgroundColor: chipBg,
-                              selectedColor: chipSelectedBg,
-                              shape: StadiumBorder(
-                                side: BorderSide(
-                                  color:
-                                      (_periodoSelecionado ==
-                                          PeriodoVisita.total)
-                                      ? cs.primary.withOpacity(0.40)
-                                      : chipBorder,
-                                ),
-                              ),
-                              labelStyle: tema.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color:
-                                    (_periodoSelecionado == PeriodoVisita.total)
-                                    ? cs.onPrimaryContainer
-                                    : cs.onSurfaceVariant,
-                              ),
-                              onSelected: (_) {
-                                setState(() {
-                                  _periodoSelecionado = PeriodoVisita.total;
-                                  _recarregarTotais();
-                                });
-                              },
-                            ),
-                            FilterChip(
-                              label: const Text('Últimos 7 dias'),
-                              selected:
-                                  _periodoSelecionado ==
-                                  PeriodoVisita.ultimos7Dias,
-                              showCheckmark: false,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 8,
-                              ),
-                              backgroundColor: chipBg,
-                              selectedColor: chipSelectedBg,
-                              shape: StadiumBorder(
-                                side: BorderSide(
-                                  color:
-                                      (_periodoSelecionado ==
-                                          PeriodoVisita.ultimos7Dias)
-                                      ? cs.primary.withOpacity(0.40)
-                                      : chipBorder,
-                                ),
-                              ),
-                              labelStyle: tema.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color:
-                                    (_periodoSelecionado ==
-                                        PeriodoVisita.ultimos7Dias)
-                                    ? cs.onPrimaryContainer
-                                    : cs.onSurfaceVariant,
-                              ),
-                              onSelected: (_) {
-                                setState(() {
-                                  _periodoSelecionado =
-                                      PeriodoVisita.ultimos7Dias;
-                                  _recarregarTotais();
-                                });
-                              },
-                            ),
-                            FilterChip(
-                              label: Text(
-                                _periodoSelecionado == PeriodoVisita.Definir
-                                    ? _labelPeriodoCurto()
-                                    : 'Definir',
-                              ),
-                              selected:
-                                  _periodoSelecionado == PeriodoVisita.Definir,
-                              showCheckmark: false,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 8,
-                              ),
-                              backgroundColor: chipBg,
-                              selectedColor: chipSelectedBg,
-                              shape: StadiumBorder(
-                                side: BorderSide(
-                                  color:
-                                      (_periodoSelecionado ==
-                                          PeriodoVisita.Definir)
-                                      ? cs.primary.withOpacity(0.40)
-                                      : chipBorder,
-                                ),
-                              ),
-                              labelStyle: tema.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color:
-                                    (_periodoSelecionado ==
-                                        PeriodoVisita.Definir)
-                                    ? cs.onPrimaryContainer
-                                    : cs.onSurfaceVariant,
-                              ),
-                              onSelected: (_) async {
-                                await _selecionarPeriodoDefinir();
-                              },
-                            ),
                           ],
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // ====== CARDS DE RESUMO ======
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      _InfoCard(
-                        title: 'Assistidas cadastradas',
-                        value: totalAssistidas.toString(),
-                        color: Colors.purple,
-                      ),
-                      _InfoCard(
-                        title: 'Autores cadastrados',
-                        value: totalAutores.toString(),
-                        color: Colors.indigo,
-                      ),
-                      _InfoCard(
-                        title: 'Visitas no período',
-                        value: totalVisitasPeriodo.toString(),
-                        color: Colors.teal,
-                        subtitle: _labelPeriodoCurto(),
-                      ),
-                      _InfoCard(
-                        title: 'Descumprimentos no período',
-                        value: totalDescumprimentosPeriodo.toString(),
-                        color: Colors.red,
-                        subtitle: _labelPeriodoCurto(),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // ====== ATALHOS RÁPIDOS ======
-                  Text(
-                    'Atalhos rápidos',
-                    style: tema.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      _AtalhoRapido(
-                        icon: Icons.people,
-                        label: 'Assistidas',
-                        color: Colors.purple,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const AssistidaListPage(),
-                            ),
-                          );
-                        },
-                      ),
-                      _AtalhoRapido(
-                        icon: Icons.person,
-                        label: 'Autores',
-                        color: Colors.indigo,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const AutorListPage(),
-                            ),
-                          );
-                        },
-                      ),
-                      if (!session.isGuarnicao)
-                        _AtalhoRapido(
-                          icon: Icons.task_alt,
-                          label: 'Visitas',
-                          color: Colors.teal,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const VisitaListPage(),
-                              ),
-                            );
-                          },
-                        ),
-                      _AtalhoRapido(
-                        icon: Icons.map,
-                        label: 'Mapa assistidas',
-                        color: Colors.blue,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const MapaAssistidasPage(),
-                            ),
-                          );
-                        },
-                      ),
-                      if (!session.isGuarnicao)
-                        _AtalhoRapido(
-                          icon: Icons.map_outlined,
-                          label: 'Mapa visitas',
-                          color: Colors.blueGrey,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const MapaVisitasPage(),
-                              ),
-                            );
-                          },
-                        ),
-                      _AtalhoRapido(
-                        icon: Icons.link,
-                        label: 'Vínculos A×A',
-                        color: Colors.orange,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const VinculoAssistidaAutorPage(),
-                            ),
-                          );
-                        },
-                      ),
-                      // 🔹 NOVO ATALHO: AGENDA DO DIA
-                      _AtalhoRapido(
-                        icon: Icons.calendar_today,
-                        label: 'Agenda do dia',
-                        color: Colors.green,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const GuarnicaoAgendaPage(),
-                            ),
-                          );
-                        },
-                      ),
-
-                      if (!session.isGuarnicao)
-                        _AtalhoRapido(
-                          icon: Icons.event_note,
-                          label: 'Planejar escala',
-                          color: Colors.pinkAccent,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const GuarnicaoPlanejadaPage(),
-                              ),
-                            );
-                          },
-                        ),
-
-                      _AtalhoRapido(
-                        icon: Icons.note_add_outlined,
-                        label: 'Relatório (criar)',
-                        color: Colors.brown,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  const RelatorioServicoDiaFormPage(),
-                            ),
-                          );
-                        },
-                      ),
-
-                      if (!session.isGuarnicao)
-                        _AtalhoRapido(
-                          icon: Icons.list_alt,
-                          label: 'Relatórios (dia)',
-                          color: Colors.blueGrey,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const RelatorioServicoDiaListPage(),
-                              ),
-                            );
-                          },
-                        ),
-
-                      if (session.isAdmin)
-                        _AtalhoRapido(
-                          icon: Icons.admin_panel_settings_outlined,
-                          label: 'Usuários',
-                          color: Colors.redAccent,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const AdminUsersPage(),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  Future<void> _confirmarSaida() async {
+    final sair = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sair do app?'),
+        content: const Text('Você vai precisar entrar de novo com seu e-mail.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sair'),
+          ),
+        ],
+      ),
+    );
+    if (sair == true) await FirebaseAuth.instance.signOut();
   }
 }
 
@@ -616,194 +504,78 @@ class _Totais {
     required this.visitasPeriodo,
     required this.descumprimentosPeriodo,
   });
+
+  const _Totais.vazio()
+    : assistidas = 0,
+      autores = 0,
+      visitasPeriodo = 0,
+      descumprimentosPeriodo = 0;
 }
 
-// ==== WIDGETS AUXILIARES ====
+class _GradeKpis extends StatelessWidget {
+  final List<Widget> cartoes;
 
-class _InfoCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final String? subtitle;
-  final Color color;
-
-  const _InfoCard({
-    required this.title,
-    required this.value,
-    required this.color,
-    this.subtitle,
-  });
+  const _GradeKpis({required this.cartoes});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    final largura =
-        (MediaQuery.of(context).size.width - 16 * 2 - 12) / 2; // 2 por linha
-
-    final bg = isDark ? const Color(0xFF10131A) : cs.surfaceContainerHighest;
-    final border = isDark
-        ? Colors.white.withOpacity(0.06)
-        : Colors.black.withOpacity(0.08);
-
-    return SizedBox(
-      width: largura,
-      child: Container(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: border),
-          boxShadow: [
-            BoxShadow(
-              blurRadius: 16,
-              offset: const Offset(0, 10),
-              color: Colors.black.withOpacity(isDark ? 0.40 : 0.08),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurfaceVariant,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                value,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                  letterSpacing: 0.2,
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  subtitle!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: cs.onSurfaceVariant.withOpacity(isDark ? 0.85 : 1.0),
-                    height: 1.2,
-                  ),
+    return Column(
+      children: [
+        for (var i = 0; i < cartoes.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cartoes[i]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: i + 1 < cartoes.length
+                      ? cartoes[i + 1]
+                      : const SizedBox(),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 }
 
-class _AtalhoRapido extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
+class _ErroTotais extends StatelessWidget {
+  final VoidCallback onTentar;
 
-  const _AtalhoRapido({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
+  const _ErroTotais({required this.onTentar});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    final largura =
-        (MediaQuery.of(context).size.width - 16 * 2 - 12) / 2; // 2 por linha
-
-    final bg = isDark ? const Color(0xFF10131A) : cs.surfaceContainerHighest;
-    final border = isDark
-        ? Colors.white.withOpacity(0.06)
-        : Colors.black.withOpacity(0.08);
-
-    return SizedBox(
-      width: largura,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Ink(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: border),
-              boxShadow: [
-                BoxShadow(
-                  blurRadius: 16,
-                  offset: const Offset(0, 10),
-                  color: Colors.black.withOpacity(isDark ? 0.40 : 0.08),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: color.withOpacity(isDark ? 0.35 : 0.25),
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        color.withOpacity(isDark ? 0.18 : 0.14),
-                        color.withOpacity(isDark ? 0.06 : 0.04),
-                      ],
-                    ),
-                  ),
-                  child: Icon(icon, color: color, size: 22),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface,
-                    height: 1.1,
-                  ),
-                ),
-              ],
-            ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: EvaColors.headerCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: EvaColors.headerBorder),
+      ),
+      child: Column(
+        children: [
+          const Text(
+            'Não foi possível carregar os números.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
           ),
-        ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: EvaColors.onHeaderMuted),
+              minimumSize: const Size(0, 44),
+            ),
+            onPressed: onTentar,
+            child: const Text('Tentar de novo'),
+          ),
+        ],
       ),
     );
   }

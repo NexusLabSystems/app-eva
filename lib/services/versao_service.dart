@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'app_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,7 +25,7 @@ class VersaoService {
       final info = await PackageInfo.fromPlatform();
       final buildInstalado = int.tryParse(info.buildNumber) ?? 0;
 
-      final doc = await FirebaseFirestore.instance
+      final doc = await AppFirestore.instance
           .collection('config')
           .doc('app')
           .get();

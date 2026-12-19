@@ -1,3 +1,4 @@
+import 'app_firestore.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -182,7 +183,7 @@ class FCMService {
       final token = await _fcm.getToken();
       if (token == null) return;
 
-      await FirebaseFirestore.instance
+      await AppFirestore.instance
           .collection('users')
           .doc(uid)
           .update({
@@ -199,7 +200,7 @@ class FCMService {
     _fcm.onTokenRefresh.listen((newToken) async {
       final currentUid = FirebaseAuth.instance.currentUser?.uid;
       if (currentUid == null) return;
-      await FirebaseFirestore.instance
+      await AppFirestore.instance
           .collection('users')
           .doc(currentUid)
           .update({

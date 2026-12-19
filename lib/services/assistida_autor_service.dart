@@ -1,10 +1,11 @@
 // lib/services/assistida_autor_service.dart
+import 'app_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/assistida_autor.dart';
 
 class AssistidaAutorService {
   final CollectionReference<Map<String, dynamic>> _collection =
-      FirebaseFirestore.instance.collection('assistidas_autores');
+      AppFirestore.instance.collection('assistidas_autores');
 
   Future<String> criarVinculo(AssistidaAutor vinculo) async {
     final doc = await _collection.add(vinculo.toMap());

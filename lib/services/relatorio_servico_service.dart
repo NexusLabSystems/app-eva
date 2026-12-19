@@ -1,8 +1,9 @@
+import 'app_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/relatorio_servico.dart';
 
 class RelatorioServicoService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore _db = AppFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _col =>
       _db.collection('relatorios_servico');
