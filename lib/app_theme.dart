@@ -171,8 +171,8 @@ class AppTheme {
         fillColor: EvaColors.surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        labelStyle: const TextStyle(color: EvaColors.textMuted),
-        hintStyle: const TextStyle(color: EvaColors.textMuted),
+        labelStyle: const TextStyle(fontFamily: fontBody, color: EvaColors.textMuted),
+        hintStyle: const TextStyle(fontFamily: fontBody, color: EvaColors.textMuted),
         border: inputBorder(EvaColors.border),
         enabledBorder: inputBorder(EvaColors.border),
         focusedBorder: inputBorder(EvaColors.primary, 1.6),
@@ -241,10 +241,11 @@ class AppTheme {
         selectedColor: EvaColors.primarySoft,
         side: const BorderSide(color: EvaColors.border),
         labelStyle: const TextStyle(
+          fontFamily: fontBody,
           color: EvaColors.text,
           fontWeight: FontWeight.w600,
         ),
-        secondaryLabelStyle: const TextStyle(color: EvaColors.primary),
+        secondaryLabelStyle: const TextStyle(fontFamily: fontBody, color: EvaColors.primary),
         checkmarkColor: EvaColors.primary,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),

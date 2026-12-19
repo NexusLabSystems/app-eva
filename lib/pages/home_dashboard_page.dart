@@ -451,7 +451,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                             for (final a in atalhos)
                               SizedBox(
                                 width: largura,
-                                height: 96,
+                                height: 108,
                                 child: a,
                               ),
                           ],

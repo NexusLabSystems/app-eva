@@ -1,0 +1,86 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+
+/// Dados fictícios para as imagens das telas. Nenhum dado real.
+const bairros = ['Centro', 'Jardim', 'Vila Nova', 'São José', 'Industrial'];
+const riscos = ['alto', 'médio', 'baixo', 'médio', 'alto', 'baixo'];
+
+Future<void> semear(FakeFirebaseFirestore db) async {
+  final hoje = DateTime.now();
+  final dia0 = DateTime(hoje.year, hoje.month, hoje.day);
+  String two(int x) => x.toString().padLeft(2, '0');
+  final dataDia = '${dia0.year}-${two(dia0.month)}-${two(dia0.day)}';
+
+  for (var i = 1; i <= 30; i++) {
+    await db.collection('assistidas').doc('a$i').set({
+      'nomeCompleto': 'Assistida $i',
+      'logradouro': 'Rua Exemplo',
+      'numero': '${i * 10}',
+      'bairro': bairros[i % bairros.length],
+      'cidade': 'Cidade',
+      'uf': 'UF',
+      'guarnicaoPmp': 'PMP Alfa',
+      'telefonePrincipal': '(00) 00000-0000',
+      'numeroProcesso': '[nº do processo]',
+      'varaComarca': 'Vara de Violência Doméstica',
+      'tipoMedidaPrincipal': 'Afastamento do lar',
+      'situacaoMedida': 'Vigente',
+      'dataConcessaoMedida':
+          dia0.subtract(const Duration(days: 120)).millisecondsSinceEpoch,
+      'dataValidadeMedida':
+          dia0.add(Duration(days: 20 + i * 3)).millisecondsSinceEpoch,
+      'grauRisco': riscos[i % riscos.length],
+      'ativa': true,
+      'latitude': -3.0 - i / 1000,
+      'longitude': -60.0 - i / 1000,
+      'tiposViolenciaSofrida': ['Psicológica'],
+    });
+  }
+  for (var i = 1; i <= 24; i++) {
+    await db.collection('autores').doc('r$i').set({
+      'nomeCompleto': 'Autor $i',
+      'vinculoPadrao': 'Ex-cônjuge',
+    });
+  }
+  // agenda de hoje (PMP Alfa)
+  for (var i = 1; i <= 6; i++) {
+    await db.collection('agendas_planejadas').add({
+      'guarnicao': 'PMP Alfa',
+      'data': dia0.millisecondsSinceEpoch,
+      'dataDia': dataDia,
+      'chaveDiaGuarnicao': '$dataDia|PMP Alfa',
+      'idAssistida': 'a$i',
+      'ordem': i,
+      'observacoes': null,
+    });
+  }
+  // visitas
+  final situacoes = [
+    'Sem alterações',
+    'Assistida não encontrada',
+    'Sem alterações',
+    'Descumprimento',
+  ];
+  for (var i = 0; i < 40; i++) {
+    final quando = hoje.subtract(Duration(hours: i * 9 + 1));
+    final desc = i % 13 == 3;
+    await db.collection('visitas').add({
+      'idAssistida': 'a${(i % 30) + 1}',
+      'dataHora': quando.millisecondsSinceEpoch,
+      'guarnicao': 'PMP Alfa',
+      'policialResponsavel': 'Sd Exemplo',
+      'situacaoEncontrada': desc ? 'Descumprimento' : situacoes[i % 3],
+      'houveDescumprimento': desc,
+      'observacoesGerais': 'Observação de exemplo.',
+    });
+  }
+  // visitas já feitas hoje para 2 itens da agenda
+  for (final id in ['a1', 'a2']) {
+    await db.collection('visitas').add({
+      'idAssistida': id,
+      'dataHora': dia0.add(const Duration(hours: 9)).millisecondsSinceEpoch,
+      'guarnicao': 'PMP Alfa',
+      'situacaoEncontrada': 'Sem alterações',
+      'houveDescumprimento': false,
+    });
+  }
+}
