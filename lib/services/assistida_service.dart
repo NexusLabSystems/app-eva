@@ -29,6 +29,13 @@ class AssistidaService {
         );
   }
 
+  /// Conta as assistidas cadastradas sem baixar os documentos
+  /// (custa 1 leitura a cada 1.000 documentos contados).
+  Future<int> contarAssistidas() async {
+    final snap = await _collection.count().get();
+    return snap.count ?? 0;
+  }
+
 
   /// Inativa o acompanhamento da assistida, mantendo histórico.
   Future<void> inativarAssistida(

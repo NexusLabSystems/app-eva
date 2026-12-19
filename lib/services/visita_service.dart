@@ -12,24 +12,80 @@ class VisitaService {
     if (visita.id == null) {
       await _colecao.add(visita.toMap());
     } else {
-      await _colecao.doc(visita.id).set(
-            visita.toMap(),
-            SetOptions(merge: true),
-          );
+      await _colecao
+          .doc(visita.id)
+          .set(visita.toMap(), SetOptions(merge: true));
     }
   }
 
-  /// Lista TODAS as visitas (para tela geral e mapa de visitas).
-  /// Ordena por data/hora da mais recente para a mais antiga.
+  /// Lista TODAS as visitas. Atenção: baixa a coleção inteira (milhares de
+  /// leituras a cada uso). Prefira [listarVisitasPeriodo] ou [listarPorDia].
   Stream<List<Visita>> listarVisitas() {
-    return _colecao
-        .orderBy('dataHora', descending: true)
-        .snapshots()
-        .map((snapshot) {
+    return _colecao.orderBy('dataHora', descending: true).snapshots().map((
+      snapshot,
+    ) {
       return snapshot.docs
           .map((doc) => Visita.fromMap(doc.id, doc.data()))
           .toList();
     });
+  }
+
+  /// Lista as visitas a partir de [inicio] (inclusive) até [fim] (exclusivo),
+  /// da mais recente para a mais antiga. Use no lugar de [listarVisitas]
+  /// para não baixar a coleção inteira.
+  Stream<List<Visita>> listarVisitasPeriodo(DateTime inicio, [DateTime? fim]) {
+    Query<Map<String, dynamic>> query = _colecao.where(
+      'dataHora',
+      isGreaterThanOrEqualTo: inicio.millisecondsSinceEpoch,
+    );
+    if (fim != null) {
+      query = query.where('dataHora', isLessThan: fim.millisecondsSinceEpoch);
+    }
+    return query
+        .orderBy('dataHora', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Visita.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
+
+  /// Lista as visitas de um único dia (todas as guarnições).
+  Stream<List<Visita>> listarPorDia(DateTime data) {
+    final inicio = DateTime(data.year, data.month, data.day);
+    return listarVisitasPeriodo(inicio, inicio.add(const Duration(days: 1)));
+  }
+
+  /// Conta visitas sem baixar os documentos (1 leitura a cada 1.000 contadas).
+  /// [inicio]/[fim] são opcionais; [fim] é exclusivo.
+  /// Com [somenteDescumprimento] e período juntos, o Firestore usa o índice
+  /// composto houveDescumprimento + dataHora (já criado no projeto).
+  Future<int> contarVisitas({
+    DateTime? inicio,
+    DateTime? fim,
+    bool somenteDescumprimento = false,
+  }) async {
+    Query<Map<String, dynamic>> query = _colecao;
+    if (somenteDescumprimento) {
+      query = query.where('houveDescumprimento', isEqualTo: true);
+    }
+    if (inicio != null) {
+      query = query.where(
+        'dataHora',
+        isGreaterThanOrEqualTo: inicio.millisecondsSinceEpoch,
+      );
+    }
+    if (fim != null) {
+      query = query.where('dataHora', isLessThan: fim.millisecondsSinceEpoch);
+    }
+    if (inicio != null || fim != null) {
+      // Mesma ordem do índice composto já existente
+      // (houveDescumprimento ASC + dataHora DESC).
+      query = query.orderBy('dataHora', descending: true);
+    }
+    final snap = await query.count().get();
+    return snap.count ?? 0;
   }
 
   /// Lista visitas de uma assistida específica.
@@ -39,10 +95,10 @@ class VisitaService {
         .orderBy('dataHora', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => Visita.fromMap(doc.id, doc.data()))
-          .toList();
-    });
+          return snapshot.docs
+              .map((doc) => Visita.fromMap(doc.id, doc.data()))
+              .toList();
+        });
   }
 
   /// Lista visitas por DIA + GUARINIÇÃO.
@@ -68,7 +124,9 @@ class VisitaService {
       query = query.where('guarnicao', isEqualTo: g);
     }
 
-    return query.orderBy('dataHora', descending: true).snapshots().map((snapshot) {
+    return query.orderBy('dataHora', descending: true).snapshots().map((
+      snapshot,
+    ) {
       return snapshot.docs
           .map((doc) => Visita.fromMap(doc.id, doc.data()))
           .toList();

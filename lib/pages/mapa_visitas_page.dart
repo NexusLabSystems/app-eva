@@ -5,6 +5,7 @@ import '../models/visita.dart';
 import '../models/assistida.dart';
 import '../services/visita_service.dart';
 import '../services/assistida_service.dart';
+import 'periodo_visitas_filtro.dart';
 
 class MapaVisitasPage extends StatefulWidget {
   const MapaVisitasPage({super.key});
@@ -17,6 +18,28 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
   final _visitaService = VisitaService();
   final _assistidaService = AssistidaService();
 
+  // Streams criados uma única vez: criar o stream dentro do build() abre um
+  // listener novo a cada redesenho e baixa a coleção inteira de novo.
+  late final Stream<List<Assistida>> _assistidasStream = _assistidaService
+      .listarAssistidas();
+
+  PeriodoVisitas _periodo = PeriodoVisitas.dias30;
+  late Stream<List<Visita>> _visitasStream = _criarVisitasStream();
+
+  Stream<List<Visita>> _criarVisitasStream() {
+    final inicio = _periodo.inicio;
+    return inicio == null
+        ? _visitaService.listarVisitas()
+        : _visitaService.listarVisitasPeriodo(inicio);
+  }
+
+  void _mudarPeriodo(PeriodoVisitas p) {
+    setState(() {
+      _periodo = p;
+      _visitasStream = _criarVisitasStream();
+    });
+  }
+
   GoogleMapController? _mapController;
 
   bool _somenteDescumprimento = false;
@@ -24,10 +47,8 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
   // Posição inicial (ajuste para sua área)
   static const LatLng _posicaoInicial = LatLng(-9.754, -36.661);
 
-  CameraPosition get _cameraInicial => const CameraPosition(
-        target: _posicaoInicial,
-        zoom: 12,
-      );
+  CameraPosition get _cameraInicial =>
+      const CameraPosition(target: _posicaoInicial, zoom: 12);
 
   @override
   void dispose() {
@@ -44,9 +65,7 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mapa de Visitas'),
-      ),
+      appBar: AppBar(title: const Text('Mapa de Visitas')),
       body: Column(
         children: [
           // Filtro somente descumprimentos
@@ -59,13 +78,13 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
               });
             },
           ),
+          PeriodoVisitasFiltro(selecionado: _periodo, onChanged: _mudarPeriodo),
           const Divider(height: 1),
           Expanded(
             child: StreamBuilder<List<Visita>>(
-              stream: _visitaService.listarVisitas(),
+              stream: _visitasStream,
               builder: (context, visitaSnapshot) {
-                if (visitaSnapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (visitaSnapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
@@ -94,7 +113,7 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
                 if (visitasComLocal.isEmpty) {
                   return const Center(
                     child: Text(
-                      'Nenhuma visita com localização registrada.\n'
+                      'Nenhuma visita com localização neste período.\n'
                       'Registre visitas com GPS para visualizar aqui.',
                       textAlign: TextAlign.center,
                     ),
@@ -103,12 +122,11 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
 
                 // Carregar assistidas para mostrar nome no marcador
                 return StreamBuilder<List<Assistida>>(
-                  stream: _assistidaService.listarAssistidas(),
+                  stream: _assistidasStream,
                   builder: (context, assistidaSnapshot) {
                     if (assistidaSnapshot.connectionState ==
                         ConnectionState.waiting) {
-                      return const Center(
-                          child: CircularProgressIndicator());
+                      return const Center(child: CircularProgressIndicator());
                     }
 
                     if (assistidaSnapshot.hasError) {
@@ -130,7 +148,9 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
                     final markers = <Marker>{};
 
                     for (final v in visitasComLocal) {
-                      final id = v.id ?? '${v.idAssistida}_${v.dataHora.millisecondsSinceEpoch}';
+                      final id =
+                          v.id ??
+                          '${v.idAssistida}_${v.dataHora.millisecondsSinceEpoch}';
                       final pos = LatLng(v.latitude!, v.longitude!);
 
                       final assistida = mapaAssistidas[v.idAssistida];
@@ -142,7 +162,9 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
                           : nomeAssistida;
 
                       final detalhes = <String>[];
-                      detalhes.add('Data/hora: ${_formatarDataHora(v.dataHora)}');
+                      detalhes.add(
+                        'Data/hora: ${_formatarDataHora(v.dataHora)}',
+                      );
                       if ((v.guarnicao ?? '').isNotEmpty) {
                         detalhes.add('Guarnição: ${v.guarnicao}');
                       }

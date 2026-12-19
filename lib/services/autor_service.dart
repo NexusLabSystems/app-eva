@@ -29,6 +29,13 @@ class AutorService {
         );
   }
 
+  /// Conta os autores cadastrados sem baixar os documentos
+  /// (custa 1 leitura a cada 1.000 documentos contados).
+  Future<int> contarAutores() async {
+    final snap = await _collection.count().get();
+    return snap.count ?? 0;
+  }
+
   Future<Autor?> buscarPorId(String id) async {
     final doc = await _collection.doc(id).get();
     if (!doc.exists) return null;

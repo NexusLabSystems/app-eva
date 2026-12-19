@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../models/assistida.dart';
-import '../models/autor.dart';
-import '../models/visita.dart';
-
 import '../services/assistida_service.dart';
 import '../services/autor_service.dart';
 import '../services/visita_service.dart';
+import '../services/versao_service.dart';
 
 import 'assistida_list_page.dart';
 import 'autor_list_page.dart';
@@ -22,11 +19,7 @@ import 'relatorio_servico_dia_list_page.dart';
 import 'admin_users_page.dart';
 import 'session_scope.dart';
 
-enum PeriodoVisita {
-  total,
-  ultimos7Dias,
-  Definir,
-}
+enum PeriodoVisita { total, ultimos7Dias, Definir }
 
 class HomeDashboardPage extends StatefulWidget {
   const HomeDashboardPage({super.key});
@@ -44,34 +37,69 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   DateTime? _dataInicioCustom;
   DateTime? _dataFimCustom;
 
-  bool _visitaNoPeriodo(Visita v) {
-    final data = v.dataHora;
-    if (_periodoSelecionado == PeriodoVisita.total) {
-      return true;
+  late Future<_Totais> _totaisFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _totaisFuture = _carregarTotais();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) VersaoService.verificar(context);
+    });
+  }
+
+  /// Início (inclusive) e fim (exclusivo) do período selecionado.
+  /// null = sem limite.
+  ({DateTime? inicio, DateTime? fim}) _limitesPeriodo() {
+    switch (_periodoSelecionado) {
+      case PeriodoVisita.total:
+        return (inicio: null, fim: null);
+      case PeriodoVisita.ultimos7Dias:
+        return (
+          inicio: DateTime.now().subtract(const Duration(days: 7)),
+          fim: null,
+        );
+      case PeriodoVisita.Definir:
+        if (_dataInicioCustom == null || _dataFimCustom == null) {
+          return (inicio: null, fim: null);
+        }
+        final inicio = DateTime(
+          _dataInicioCustom!.year,
+          _dataInicioCustom!.month,
+          _dataInicioCustom!.day,
+        );
+        final fim = DateTime(
+          _dataFimCustom!.year,
+          _dataFimCustom!.month,
+          _dataFimCustom!.day,
+        ).add(const Duration(days: 1));
+        return (inicio: inicio, fim: fim);
     }
-    if (_periodoSelecionado == PeriodoVisita.ultimos7Dias) {
-      final inicio = DateTime.now().subtract(const Duration(days: 7));
-      return data.isAfter(inicio);
-    }
-    if (_periodoSelecionado == PeriodoVisita.Definir) {
-      if (_dataInicioCustom == null || _dataFimCustom == null) return true;
-      final inicio = DateTime(
-        _dataInicioCustom!.year,
-        _dataInicioCustom!.month,
-        _dataInicioCustom!.day,
-      );
-      final fim = DateTime(
-        _dataFimCustom!.year,
-        _dataFimCustom!.month,
-        _dataFimCustom!.day,
-        23,
-        59,
-        59,
-      );
-      return data.isAfter(inicio.subtract(const Duration(seconds: 1))) &&
-          data.isBefore(fim.add(const Duration(seconds: 1)));
-    }
-    return true;
+  }
+
+  /// Busca só as contagens (count()) em vez de baixar as coleções inteiras.
+  Future<_Totais> _carregarTotais() async {
+    final p = _limitesPeriodo();
+    final resultados = await Future.wait([
+      _assistidaService.contarAssistidas(),
+      _autorService.contarAutores(),
+      _visitaService.contarVisitas(inicio: p.inicio, fim: p.fim),
+      _visitaService.contarVisitas(
+        inicio: p.inicio,
+        fim: p.fim,
+        somenteDescumprimento: true,
+      ),
+    ]);
+    return _Totais(
+      assistidas: resultados[0],
+      autores: resultados[1],
+      visitasPeriodo: resultados[2],
+      descumprimentosPeriodo: resultados[3],
+    );
+  }
+
+  void _recarregarTotais() {
+    _totaisFuture = _carregarTotais();
   }
 
   String _formatarDataCurta(DateTime dt) {
@@ -116,6 +144,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
         _periodoSelecionado = PeriodoVisita.Definir;
         _dataInicioCustom = picked.start;
         _dataFimCustom = picked.end;
+        _recarregarTotais();
       });
     }
   }
@@ -129,14 +158,16 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
     // Paleta local (apenas visual) para elevar contraste e consistência do dashboard.
     final pageBg = isDark ? const Color(0xFF0B0D12) : cs.surface;
-    final sectionBg =
-        isDark ? const Color(0xFF10131A) : cs.surfaceContainerHighest;
+    final sectionBg = isDark
+        ? const Color(0xFF10131A)
+        : cs.surfaceContainerHighest;
     final sectionBorder = isDark
         ? Colors.white.withOpacity(0.06)
         : Colors.black.withOpacity(0.08);
     final chipBg = isDark ? const Color(0xFF0F1117) : cs.surfaceContainerLow;
-    final chipSelectedBg =
-        isDark ? cs.primary.withOpacity(0.20) : cs.primaryContainer;
+    final chipSelectedBg = isDark
+        ? cs.primary.withOpacity(0.20)
+        : cs.primaryContainer;
     final chipBorder = isDark
         ? Colors.white.withOpacity(0.10)
         : Colors.black.withOpacity(0.12);
@@ -163,453 +194,407 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
           ),
         ],
       ),
-      body: StreamBuilder<List<Assistida>>(
-        stream: _assistidaService.listarAssistidas(),
-        builder: (context, assistidaSnapshot) {
-          if (assistidaSnapshot.connectionState == ConnectionState.waiting) {
+      body: FutureBuilder<_Totais>(
+        future: _totaisFuture,
+        builder: (context, totaisSnapshot) {
+          if (!totaisSnapshot.hasData && !totaisSnapshot.hasError) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (assistidaSnapshot.hasError) {
+          if (totaisSnapshot.hasError && !totaisSnapshot.hasData) {
             return Center(
-              child:
-                  Text('Erro ao carregar assistidas: ${assistidaSnapshot.error}'),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Erro ao carregar o painel: ${totaisSnapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => setState(_recarregarTotais),
+                      child: const Text('Tentar de novo'),
+                    ),
+                  ],
+                ),
+              ),
             );
           }
 
-          final assistidas = assistidaSnapshot.data ?? [];
+          final totais = totaisSnapshot.data!;
+          final totalAssistidas = totais.assistidas;
+          final totalAutores = totais.autores;
+          final totalVisitasPeriodo = totais.visitasPeriodo;
+          final totalDescumprimentosPeriodo = totais.descumprimentosPeriodo;
 
-          return StreamBuilder<List<Autor>>(
-            stream: _autorService.listarAutores(),
-            builder: (context, autorSnapshot) {
-              if (autorSnapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (autorSnapshot.hasError) {
-                return Center(
-                  child: Text('Erro ao carregar autores: ${autorSnapshot.error}'),
-                );
-              }
-
-              final autores = autorSnapshot.data ?? [];
-
-              return StreamBuilder<List<Visita>>(
-                stream: _visitaService.listarVisitas(),
-                builder: (context, visitaSnapshot) {
-                  if (visitaSnapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (visitaSnapshot.hasError) {
-                    return Center(
-                      child: Text(
-                          'Erro ao carregar visitas: ${visitaSnapshot.error}'),
-                    );
-                  }
-
-                  final todasVisitas = visitaSnapshot.data ?? [];
-                  final visitasPeriodo =
-                      todasVisitas.where(_visitaNoPeriodo).toList();
-
-                  final totalAssistidas = assistidas.length;
-                  final totalAutores = autores.length;
-                  final totalVisitasPeriodo = visitasPeriodo.length;
-                  final totalDescumprimentosPeriodo = visitasPeriodo
-                      .where((v) => v.houveDescumprimento)
-                      .length;
-
-                  // Assistidas em atenção:
-                  // - muitas visitas no período OU
-                  // - houve descumprimento no período
-                  final Map<String, int> visitasPorAssistida = {};
-                  final Set<String> assistidasComDescumprimento = {};
-
-                  for (final v in visitasPeriodo) {
-                    visitasPorAssistida.update(
-                      v.idAssistida,
-                      (old) => old + 1,
-                      ifAbsent: () => 1,
-                    );
-                    if (v.houveDescumprimento) {
-                      assistidasComDescumprimento.add(v.idAssistida);
-                    }
-                  }
-
-                  final List<_AssistidaAlerta> pontosAtencao = [];
-                  for (final a in assistidas) {
-                    final qtdVisitas = visitasPorAssistida[a.id] ?? 0;
-                    final houveDesc = assistidasComDescumprimento.contains(a.id);
-
-                    // Critérios ajustáveis:
-                    // - >= 4 visitas no período (muitas visitas)
-                    // - ou houve descumprimento
-                    if (qtdVisitas >= 4 || houveDesc) {
-                      pontosAtencao.add(
-                        _AssistidaAlerta(
-                          assistida: a,
-                          qtdVisitasPeriodo: qtdVisitas,
-                          houveDescumprimento: houveDesc,
+          return RefreshIndicator(
+            onRefresh: () async {
+              setState(_recarregarTotais);
+              await _totaisFuture;
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: sectionBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: sectionBorder),
+                      boxShadow: [
+                        BoxShadow(
+                          blurRadius: 18,
+                          offset: const Offset(0, 10),
+                          color: Colors.black.withOpacity(isDark ? 0.40 : 0.08),
                         ),
-                      );
-                    }
-                  }
-
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      ],
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: sectionBg,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: sectionBorder),
-                            boxShadow: [
-                              BoxShadow(
-                                blurRadius: 18,
-                                offset: const Offset(0, 10),
-                                color: Colors.black.withOpacity(
-                                    isDark ? 0.40 : 0.08),
-                              ),
-                            ],
+                        Text(
+                          'Patrulha Maria da Penha',
+                          style: tema.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Patrulha Maria da Penha',
-                                style: tema.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Dashboard Operacional da aplicação Eva -   3º BPM.',
-                                style: tema.textTheme.bodyMedium?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Período das visitas',
-                                style: tema.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  FilterChip(
-                                    label: const Text('Total'),
-                                    selected: _periodoSelecionado ==
-                                        PeriodoVisita.total,
-                                    showCheckmark: false,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 8),
-                                    backgroundColor: chipBg,
-                                    selectedColor: chipSelectedBg,
-                                    shape: StadiumBorder(
-                                      side: BorderSide(
-                                        color: (_periodoSelecionado ==
-                                                PeriodoVisita.total)
-                                            ? cs.primary.withOpacity(0.40)
-                                            : chipBorder,
-                                      ),
-                                    ),
-                                    labelStyle: tema.textTheme.labelLarge
-                                        ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: (_periodoSelecionado ==
-                                              PeriodoVisita.total)
-                                          ? cs.onPrimaryContainer
-                                          : cs.onSurfaceVariant,
-                                    ),
-                                    onSelected: (_) {
-                                      setState(() {
-                                        _periodoSelecionado = PeriodoVisita.total;
-                                      });
-                                    },
-                                  ),
-                                  FilterChip(
-                                    label: const Text('Últimos 7 dias'),
-                                    selected: _periodoSelecionado ==
-                                        PeriodoVisita.ultimos7Dias,
-                                    showCheckmark: false,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 4, vertical: 8),
-                                    backgroundColor: chipBg,
-                                    selectedColor: chipSelectedBg,
-                                    shape: StadiumBorder(
-                                      side: BorderSide(
-                                        color: (_periodoSelecionado ==
-                                                PeriodoVisita.ultimos7Dias)
-                                            ? cs.primary.withOpacity(0.40)
-                                            : chipBorder,
-                                      ),
-                                    ),
-                                    labelStyle: tema.textTheme.labelLarge
-                                        ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: (_periodoSelecionado ==
-                                              PeriodoVisita.ultimos7Dias)
-                                          ? cs.onPrimaryContainer
-                                          : cs.onSurfaceVariant,
-                                    ),
-                                    onSelected: (_) {
-                                      setState(() {
-                                        _periodoSelecionado =
-                                            PeriodoVisita.ultimos7Dias;
-                                      });
-                                    },
-                                  ),
-                                  FilterChip(
-                                    label: Text(
-                                      _periodoSelecionado ==
-                                              PeriodoVisita.Definir
-                                          ? _labelPeriodoCurto()
-                                          : 'Definir',
-                                    ),
-                                    selected: _periodoSelecionado ==
-                                        PeriodoVisita.Definir,
-                                    showCheckmark: false,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 8),
-                                    backgroundColor: chipBg,
-                                    selectedColor: chipSelectedBg,
-                                    shape: StadiumBorder(
-                                      side: BorderSide(
-                                        color: (_periodoSelecionado ==
-                                                PeriodoVisita.Definir)
-                                            ? cs.primary.withOpacity(0.40)
-                                            : chipBorder,
-                                      ),
-                                    ),
-                                    labelStyle: tema.textTheme.labelLarge
-                                        ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: (_periodoSelecionado ==
-                                              PeriodoVisita.Definir)
-                                          ? cs.onPrimaryContainer
-                                          : cs.onSurfaceVariant,
-                                    ),
-                                    onSelected: (_) async {
-                                      await _selecionarPeriodoDefinir();
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Dashboard Operacional da aplicação Eva -   3º BPM.',
+                          style: tema.textTheme.bodyMedium?.copyWith(
+                            color: cs.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 16),
-
-                        // ====== CARDS DE RESUMO ======
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            _InfoCard(
-                              title: 'Assistidas cadastradas',
-                              value: totalAssistidas.toString(),
-                              color: Colors.purple,
-                            ),
-                            _InfoCard(
-                              title: 'Autores cadastrados',
-                              value: totalAutores.toString(),
-                              color: Colors.indigo,
-                            ),
-                            _InfoCard(
-                              title: 'Visitas no período',
-                              value: totalVisitasPeriodo.toString(),
-                              color: Colors.teal,
-                              subtitle: _labelPeriodoCurto(),
-                            ),
-                            _InfoCard(
-                              title: 'Descumprimentos no período',
-                              value: totalDescumprimentosPeriodo.toString(),
-                              color: Colors.red,
-                              subtitle: _labelPeriodoCurto(),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // ====== ATALHOS RÁPIDOS ======
                         Text(
-                          'Atalhos rápidos',
-                          style: tema.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                          'Período das visitas',
+                          style: tema.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            _AtalhoRapido(
-                              icon: Icons.people,
-                              label: 'Assistidas',
-                              color: Colors.purple,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const AssistidaListPage(),
-                                  ),
-                                );
-                              },
-                            ),
-                            _AtalhoRapido(
-                              icon: Icons.person,
-                              label: 'Autores',
-                              color: Colors.indigo,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const AutorListPage(),
-                                  ),
-                                );
-                              },
-                            ),
-                            if (!session.isGuarnicao)
-                              _AtalhoRapido(
-                              icon: Icons.task_alt,
-                              label: 'Visitas',
-                              color: Colors.teal,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const VisitaListPage(),
-                                  ),
-                                );
-                              },
-                            ),
-                            _AtalhoRapido(
-                              icon: Icons.map,
-                              label: 'Mapa assistidas',
-                              color: Colors.blue,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const MapaAssistidasPage(),
-                                  ),
-                                );
-                              },
-                            ),
-                            if (!session.isGuarnicao)
-                              _AtalhoRapido(
-                              icon: Icons.map_outlined,
-                              label: 'Mapa visitas',
-                              color: Colors.blueGrey,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const MapaVisitasPage(),
-                                  ),
-                                );
-                              },
-                            ),
-                            _AtalhoRapido(
-                              icon: Icons.link,
-                              label: 'Vínculos A×A',
-                              color: Colors.orange,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const VinculoAssistidaAutorPage(),
-                                  ),
-                                );
-                              },
-                            ),
-                            // 🔹 NOVO ATALHO: AGENDA DO DIA
-                            _AtalhoRapido(
-                              icon: Icons.calendar_today,
-                              label: 'Agenda do dia',
-                              color: Colors.green,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const GuarnicaoAgendaPage(),
-                                  ),
-                                );
-                              },
-                            ),
-
-                            if (!session.isGuarnicao)
-                              _AtalhoRapido(
-                              icon: Icons.event_note,
-                              label: 'Planejar escala',
-                              color: Colors.pinkAccent,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const GuarnicaoPlanejadaPage(),
-                                  ),
-                                );
-                              },
-                            ),
-
-                            _AtalhoRapido(
-                              icon: Icons.note_add_outlined,
-                              label: 'Relatório (criar)',
-                              color: Colors.brown,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const RelatorioServicoDiaFormPage()),
-                                );
-                              },
-                            ),
-
-                            if (!session.isGuarnicao)
-                              _AtalhoRapido(
-                              icon: Icons.list_alt,
-                              label: 'Relatórios (dia)',
-                              color: Colors.blueGrey,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const RelatorioServicoDiaListPage()),
-                                );
-                              },
-                            ),
-                              
-                            if (session.isAdmin)
-                              _AtalhoRapido(
-                                icon: Icons.admin_panel_settings_outlined,
-                                label: 'Usuários',
-                                color: Colors.redAccent,
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => const AdminUsersPage(),
-                                    ),
-                                  );
-                                },
+                            FilterChip(
+                              label: const Text('Total'),
+                              selected:
+                                  _periodoSelecionado == PeriodoVisita.total,
+                              showCheckmark: false,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
                               ),
+                              backgroundColor: chipBg,
+                              selectedColor: chipSelectedBg,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color:
+                                      (_periodoSelecionado ==
+                                          PeriodoVisita.total)
+                                      ? cs.primary.withOpacity(0.40)
+                                      : chipBorder,
+                                ),
+                              ),
+                              labelStyle: tema.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    (_periodoSelecionado == PeriodoVisita.total)
+                                    ? cs.onPrimaryContainer
+                                    : cs.onSurfaceVariant,
+                              ),
+                              onSelected: (_) {
+                                setState(() {
+                                  _periodoSelecionado = PeriodoVisita.total;
+                                  _recarregarTotais();
+                                });
+                              },
+                            ),
+                            FilterChip(
+                              label: const Text('Últimos 7 dias'),
+                              selected:
+                                  _periodoSelecionado ==
+                                  PeriodoVisita.ultimos7Dias,
+                              showCheckmark: false,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 8,
+                              ),
+                              backgroundColor: chipBg,
+                              selectedColor: chipSelectedBg,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color:
+                                      (_periodoSelecionado ==
+                                          PeriodoVisita.ultimos7Dias)
+                                      ? cs.primary.withOpacity(0.40)
+                                      : chipBorder,
+                                ),
+                              ),
+                              labelStyle: tema.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    (_periodoSelecionado ==
+                                        PeriodoVisita.ultimos7Dias)
+                                    ? cs.onPrimaryContainer
+                                    : cs.onSurfaceVariant,
+                              ),
+                              onSelected: (_) {
+                                setState(() {
+                                  _periodoSelecionado =
+                                      PeriodoVisita.ultimos7Dias;
+                                  _recarregarTotais();
+                                });
+                              },
+                            ),
+                            FilterChip(
+                              label: Text(
+                                _periodoSelecionado == PeriodoVisita.Definir
+                                    ? _labelPeriodoCurto()
+                                    : 'Definir',
+                              ),
+                              selected:
+                                  _periodoSelecionado == PeriodoVisita.Definir,
+                              showCheckmark: false,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 8,
+                              ),
+                              backgroundColor: chipBg,
+                              selectedColor: chipSelectedBg,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color:
+                                      (_periodoSelecionado ==
+                                          PeriodoVisita.Definir)
+                                      ? cs.primary.withOpacity(0.40)
+                                      : chipBorder,
+                                ),
+                              ),
+                              labelStyle: tema.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    (_periodoSelecionado ==
+                                        PeriodoVisita.Definir)
+                                    ? cs.onPrimaryContainer
+                                    : cs.onSurfaceVariant,
+                              ),
+                              onSelected: (_) async {
+                                await _selecionarPeriodoDefinir();
+                              },
+                            ),
                           ],
                         ),
-
-                        
-
                       ],
                     ),
-                  );
-                },
-              );
-            },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ====== CARDS DE RESUMO ======
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      _InfoCard(
+                        title: 'Assistidas cadastradas',
+                        value: totalAssistidas.toString(),
+                        color: Colors.purple,
+                      ),
+                      _InfoCard(
+                        title: 'Autores cadastrados',
+                        value: totalAutores.toString(),
+                        color: Colors.indigo,
+                      ),
+                      _InfoCard(
+                        title: 'Visitas no período',
+                        value: totalVisitasPeriodo.toString(),
+                        color: Colors.teal,
+                        subtitle: _labelPeriodoCurto(),
+                      ),
+                      _InfoCard(
+                        title: 'Descumprimentos no período',
+                        value: totalDescumprimentosPeriodo.toString(),
+                        color: Colors.red,
+                        subtitle: _labelPeriodoCurto(),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // ====== ATALHOS RÁPIDOS ======
+                  Text(
+                    'Atalhos rápidos',
+                    style: tema.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      _AtalhoRapido(
+                        icon: Icons.people,
+                        label: 'Assistidas',
+                        color: Colors.purple,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AssistidaListPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      _AtalhoRapido(
+                        icon: Icons.person,
+                        label: 'Autores',
+                        color: Colors.indigo,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AutorListPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      if (!session.isGuarnicao)
+                        _AtalhoRapido(
+                          icon: Icons.task_alt,
+                          label: 'Visitas',
+                          color: Colors.teal,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const VisitaListPage(),
+                              ),
+                            );
+                          },
+                        ),
+                      _AtalhoRapido(
+                        icon: Icons.map,
+                        label: 'Mapa assistidas',
+                        color: Colors.blue,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const MapaAssistidasPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      if (!session.isGuarnicao)
+                        _AtalhoRapido(
+                          icon: Icons.map_outlined,
+                          label: 'Mapa visitas',
+                          color: Colors.blueGrey,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const MapaVisitasPage(),
+                              ),
+                            );
+                          },
+                        ),
+                      _AtalhoRapido(
+                        icon: Icons.link,
+                        label: 'Vínculos A×A',
+                        color: Colors.orange,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const VinculoAssistidaAutorPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      // 🔹 NOVO ATALHO: AGENDA DO DIA
+                      _AtalhoRapido(
+                        icon: Icons.calendar_today,
+                        label: 'Agenda do dia',
+                        color: Colors.green,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const GuarnicaoAgendaPage(),
+                            ),
+                          );
+                        },
+                      ),
+
+                      if (!session.isGuarnicao)
+                        _AtalhoRapido(
+                          icon: Icons.event_note,
+                          label: 'Planejar escala',
+                          color: Colors.pinkAccent,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const GuarnicaoPlanejadaPage(),
+                              ),
+                            );
+                          },
+                        ),
+
+                      _AtalhoRapido(
+                        icon: Icons.note_add_outlined,
+                        label: 'Relatório (criar)',
+                        color: Colors.brown,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const RelatorioServicoDiaFormPage(),
+                            ),
+                          );
+                        },
+                      ),
+
+                      if (!session.isGuarnicao)
+                        _AtalhoRapido(
+                          icon: Icons.list_alt,
+                          label: 'Relatórios (dia)',
+                          color: Colors.blueGrey,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const RelatorioServicoDiaListPage(),
+                              ),
+                            );
+                          },
+                        ),
+
+                      if (session.isAdmin)
+                        _AtalhoRapido(
+                          icon: Icons.admin_panel_settings_outlined,
+                          label: 'Usuários',
+                          color: Colors.redAccent,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AdminUsersPage(),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -617,17 +602,19 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   }
 }
 
-// ==== MODELO INTERNO PARA ALERTA ====
+// ==== TOTAIS DO PAINEL ====
 
-class _AssistidaAlerta {
-  final Assistida assistida;
-  final int qtdVisitasPeriodo;
-  final bool houveDescumprimento;
+class _Totais {
+  final int assistidas;
+  final int autores;
+  final int visitasPeriodo;
+  final int descumprimentosPeriodo;
 
-  _AssistidaAlerta({
-    required this.assistida,
-    required this.qtdVisitasPeriodo,
-    required this.houveDescumprimento,
+  const _Totais({
+    required this.assistidas,
+    required this.autores,
+    required this.visitasPeriodo,
+    required this.descumprimentosPeriodo,
   });
 }
 

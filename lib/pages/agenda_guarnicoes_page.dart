@@ -18,6 +18,24 @@ class _AgendaGuarnicoesPageState extends State<AgendaGuarnicoesPage> {
   final _visitaService = VisitaService();
   final _assistidaService = AssistidaService();
 
+  // Streams criados uma única vez: criar o stream dentro do build() abre um
+  // listener novo a cada redesenho e baixa a coleção inteira de novo.
+  late final Stream<List<Assistida>> _assistidasStream =
+      _assistidaService.listarAssistidas();
+
+  // Visitas só do dia selecionado (antes baixava todas as visitas).
+  DateTime? _diaDoStream;
+  Stream<List<Visita>>? _visitasDoDiaStream;
+
+  Stream<List<Visita>> _streamVisitasDoDia(DateTime data) {
+    final dia = DateTime(data.year, data.month, data.day);
+    if (_diaDoStream != dia || _visitasDoDiaStream == null) {
+      _diaDoStream = dia;
+      _visitasDoDiaStream = _visitaService.listarPorDia(dia);
+    }
+    return _visitasDoDiaStream!;
+  }
+
   GoogleMapController? _mapController;
 
   // Data e guarnição selecionadas
@@ -86,7 +104,7 @@ class _AgendaGuarnicoesPageState extends State<AgendaGuarnicoesPage> {
         title: const Text('Agenda das Guarnições'),
       ),
       body: StreamBuilder<List<Visita>>(
-        stream: _visitaService.listarVisitas(),
+        stream: _streamVisitasDoDia(_dataSelecionada),
         builder: (context, visitaSnapshot) {
           if (visitaSnapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -113,7 +131,7 @@ class _AgendaGuarnicoesPageState extends State<AgendaGuarnicoesPage> {
             ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
 
           return StreamBuilder<List<Assistida>>(
-            stream: _assistidaService.listarAssistidas(),
+            stream: _assistidasStream,
             builder: (context, assistidaSnapshot) {
               if (assistidaSnapshot.connectionState ==
                   ConnectionState.waiting) {

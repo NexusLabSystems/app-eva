@@ -23,6 +23,20 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
 
   final _relService = RelatorioServicoDiaService();
   final _visitaService = VisitaService();
+
+  // Visitas só do dia do relatório (antes baixava todas as visitas).
+  // O stream é reaproveitado enquanto o dia não muda.
+  DateTime? _diaDoStream;
+  Stream<List<Visita>>? _visitasDoDiaStream;
+
+  Stream<List<Visita>> _streamVisitasDoDia(DateTime data) {
+    final dia = DateTime(data.year, data.month, data.day);
+    if (_diaDoStream != dia || _visitasDoDiaStream == null) {
+      _diaDoStream = dia;
+      _visitasDoDiaStream = _visitaService.listarPorDia(dia);
+    }
+    return _visitasDoDiaStream!;
+  }
   final _agendaService = AgendaPlanejadaService();
 
   int _step = 0;
@@ -452,9 +466,9 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Visitas (stream geral -> filtro local)
+        // Visitas do dia (filtro de guarnição local)
         StreamBuilder<List<Visita>>(
-          stream: _visitaService.listarVisitas(),
+          stream: _streamVisitasDoDia(dataNorm),
           builder: (context, snap) {
             final all = snap.data ?? [];
 
