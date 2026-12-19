@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import '../services/app_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -54,11 +55,11 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   Color _roleColor(String role) {
     switch (role) {
       case 'admin':
-        return Colors.red;
+        return EvaColors.danger;
       case 'gestor':
-        return Colors.orange;
+        return EvaColors.warning;
       default:
-        return Colors.blue;
+        return EvaColors.primary;
     }
   }
 
@@ -552,7 +553,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                                         Icon(
                                           ativo ? Icons.lock_open_outlined : Icons.lock_outline,
                                           size: 16,
-                                          color: ativo ? Colors.green : Colors.orange,
+                                          color: ativo ? EvaColors.success : EvaColors.warning,
                                         ),
                                         const SizedBox(width: 6),
                                         Text(

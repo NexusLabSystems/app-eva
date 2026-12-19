@@ -1,6 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart';
+
+import '../app_theme.dart';
 import '../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
@@ -31,9 +34,9 @@ class _LoginPageState extends State<LoginPage> {
     final senha = _senhaCtrl.text;
 
     if (email.isEmpty || senha.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe email e senha.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Informe email e senha.')));
       return;
     }
 
@@ -57,22 +60,22 @@ class _LoginPageState extends State<LoginPage> {
       };
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(msg)));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Erro inesperado.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Erro inesperado.')));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _esqueciMinhaSenha({required Color accent, required Color fieldBg}) async {
+  Future<void> _esqueciMinhaSenha() async {
     final emailResetCtrl = TextEditingController(text: _emailCtrl.text.trim());
 
     await showDialog<void>(
@@ -87,7 +90,9 @@ class _LoginPageState extends State<LoginPage> {
 
               if (email.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Informe o email para recuperar a senha.')),
+                  const SnackBar(
+                    content: Text('Informe o email para recuperar a senha.'),
+                  ),
                 );
                 return;
               }
@@ -95,7 +100,9 @@ class _LoginPageState extends State<LoginPage> {
               setModal(() => enviando = true);
 
               try {
-                await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+                await FirebaseAuth.instance.sendPasswordResetEmail(
+                  email: email,
+                );
 
                 if (!mounted) return;
                 Navigator.of(ctx).pop();
@@ -113,9 +120,9 @@ class _LoginPageState extends State<LoginPage> {
                     : 'Não foi possível enviar o link. Verifique o email e tente novamente.';
 
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(msg)),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(msg)));
                 }
               } catch (_) {
                 if (mounted) {
@@ -137,20 +144,17 @@ class _LoginPageState extends State<LoginPage> {
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Informe o email da conta para receber o link de redefinição.'),
+                  const Text(
+                    'Informe o email da conta para receber o link de redefinição.',
+                  ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: emailResetCtrl,
                     keyboardType: TextInputType.emailAddress,
                     autofocus: true,
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Email',
-                      prefixIcon: const Icon(Icons.alternate_email),
-                      filled: true,
-                      fillColor: fieldBg,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                      prefixIcon: Icon(Icons.alternate_email),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -169,10 +173,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 FilledButton(
                   onPressed: enviando ? null : enviar,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: accent,
-                    foregroundColor: Colors.white,
-                  ),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                   child: const Text('Enviar link'),
                 ),
               ],
@@ -185,279 +186,190 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final topo = MediaQuery.paddingOf(context).top;
 
-    // Paleta (somente visual) - MAIS CLARA
-    const bgTop = Color(0xFF34405B);
-    const bgMid = Color(0xFF27324B);
-    const bgBottom = Color(0xFF1E2740);
-
-    const cardBg = Color.fromARGB(255, 101, 114, 145);
-    const fieldBg = Color(0xFF1B243A);
-
-    const border = Color(0x22FFFFFF);
-    const borderSoft = Color(0x18FFFFFF);
-
-    const accent = Color(0xFFFF5C9A); // rosa suave
-    const accent2 = Color(0xFF7C4DFF); // roxo discreto
-
-    InputDecoration fieldDecoration({
-      required String label,
-      required IconData icon,
-    }) {
-      return InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        filled: true,
-        fillColor: fieldBg,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: borderSoft),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: borderSoft),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: accent, width: 1.2),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      );
-    }
-
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [bgTop, bgMid, bgBottom],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Faixa roxa com a marca
+              Container(
+                padding: EdgeInsets.fromLTRB(24, topo + 40, 24, 36),
+                decoration: const BoxDecoration(
+                  color: EvaColors.primary,
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(32),
+                  ),
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Ícone grande, centralizado: proteção (pessoa + escudo)
-                    Center(
-                      child: Container(
-                        height: 96,
-                        width: 96,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(28),
-                          gradient: const LinearGradient(
-                            colors: [accent, accent2],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              blurRadius: 30,
-                              offset: const Offset(0, 16),
-                              color: Colors.black.withOpacity(0.35),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Transform.scale(
-                            scale: 1.55, // aumente/ajuste até ficar perfeito (1.25–1.55)
-                            child: Image.asset(
-                              'assets/icon/eva_foreground.png',
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.high,
+                    Container(
+                      height: 88,
+                      width: 88,
+                      decoration: BoxDecoration(
+                        color: EvaColors.headerCard,
+                        borderRadius: BorderRadius.circular(26),
+                        border: Border.all(color: EvaColors.headerBorder),
+                      ),
+                      child: Center(
+                        child: Transform.scale(
+                          scale: 1.45,
+                          child: Image.asset(
+                            'assets/icon/eva_foreground.png',
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.shield_outlined,
+                              color: Colors.white,
+                              size: 40,
                             ),
                           ),
                         ),
                       ),
                     ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
+                    const SizedBox(height: 16),
+                    const Text(
                       'Eva',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.2,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontHeading,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
                         color: Colors.white,
+                        letterSpacing: -0.5,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      'Patrulha Maria da Penha - 3º BPM',
+                    const Text(
+                      'PATRULHA MARIA DA PENHA · 3º BPM',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withOpacity(0.88),
-                        height: 1.1,
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    Card(
-                      color: cardBg.withOpacity(0.35),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: BorderSide(color: border.withOpacity(0.80)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Center(
-                              child: Text(
-                                _modoCadastro ? 'Cadastro' : 'Login',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 14),
-
-                            TextField(
-                              controller: _emailCtrl,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.email],
-                              decoration: fieldDecoration(
-                                label: 'Email',
-                                icon: Icons.alternate_email,
-                              ),
-                              style: const TextStyle(color: Colors.white),
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            TextField(
-                              controller: _senhaCtrl,
-                              obscureText: true,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.password],
-                              decoration: fieldDecoration(
-                                label: 'Senha',
-                                icon: Icons.password_outlined,
-                              ),
-                              style: const TextStyle(color: Colors.white),
-                              onSubmitted: (_) => _loading ? null : _submit(),
-                            ),
-
-                            if (!_modoCadastro)
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton(
-                                  onPressed: _loading
-                                      ? null
-                                      : () => _esqueciMinhaSenha(
-                                            accent: accent,
-                                            fieldBg: fieldBg,
-                                          ),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: accent,
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  ),
-                                  child: const Text(
-                                    'Esqueci minha senha',
-                                    style: TextStyle(fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                              ),
-
-                            const SizedBox(height: 16),
-
-                            SizedBox(
-                              height: 48,
-                              child: FilledButton(
-                                onPressed: _loading ? null : _submit,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: accent,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                child: _loading
-                                    ? const SizedBox(
-                                        height: 18,
-                                        width: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : Text(
-                                        _modoCadastro ? 'Cadastrar' : 'Entrar',
-                                        style: theme.textTheme.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 10),
-
-                            SizedBox(
-                              height: 44,
-                              child: OutlinedButton(
-                                onPressed: _loading
-                                    ? null
-                                    : () => setState(() => _modoCadastro = !_modoCadastro),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white.withOpacity(0.92),
-                                  side: BorderSide(color: Colors.white.withOpacity(0.20)),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                child: Text(
-                                  _modoCadastro ? 'Já tenho conta' : 'Quero criar uma conta',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      'Ao acessar, você concorda com as políticas internas de uso.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurface.withOpacity(0.90),
-                        height: 1.25,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    Text(
-                      '3º BPM - Todos os Direitos Reservados. © 2026',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withOpacity(0.70),
-                        fontWeight: FontWeight.w600,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                        color: EvaColors.onHeaderMuted,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
+
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            _modoCadastro ? 'Criar conta' : 'Entrar',
+                            style: const TextStyle(
+                              fontFamily: AppTheme.fontHeading,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: EvaColors.text,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _modoCadastro
+                                ? 'Depois do cadastro, um administrador libera o seu acesso.'
+                                : 'Use o e-mail e a senha da sua conta.',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: EvaColors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          TextField(
+                            controller: _emailCtrl,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.email],
+                            decoration: const InputDecoration(
+                              labelText: 'E-mail',
+                              prefixIcon: Icon(Icons.alternate_email),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _senhaCtrl,
+                            obscureText: true,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.password],
+                            decoration: const InputDecoration(
+                              labelText: 'Senha',
+                              prefixIcon: Icon(Icons.lock_outline),
+                            ),
+                            onSubmitted: (_) => _loading ? null : _submit(),
+                          ),
+                          if (!_modoCadastro)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _loading ? null : _esqueciMinhaSenha,
+                                child: const Text('Esqueci minha senha'),
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 16),
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            onPressed: _loading ? null : _submit,
+                            child: _loading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(_modoCadastro ? 'Cadastrar' : 'Entrar'),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton(
+                            onPressed: _loading
+                                ? null
+                                : () => setState(
+                                    () => _modoCadastro = !_modoCadastro,
+                                  ),
+                            child: Text(
+                              _modoCadastro
+                                  ? 'Já tenho conta'
+                                  : 'Quero criar uma conta',
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          const Text(
+                            'Ao acessar, você concorda com as políticas internas de uso.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: EvaColors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '3º BPM · Todos os direitos reservados · © ${DateTime.now().year}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: EvaColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

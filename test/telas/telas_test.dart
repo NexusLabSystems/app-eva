@@ -18,6 +18,7 @@ import 'package:patrulha_maria_da_penha/models/assistida.dart';
 import 'package:patrulha_maria_da_penha/pages/assistida_detail_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_agenda_page.dart';
 import 'package:patrulha_maria_da_penha/pages/visita_form_page.dart';
+import 'package:patrulha_maria_da_penha/pages/login_page.dart';
 import 'package:patrulha_maria_da_penha/pages/main_shell_page.dart';
 import 'package:patrulha_maria_da_penha/pages/session_scope.dart';
 import 'package:patrulha_maria_da_penha/services/app_firestore.dart';
@@ -76,6 +77,8 @@ Future<void> mostrar(WidgetTester tester, Widget w) async {
   tester.view.devicePixelRatio = 2;
   tester.view.padding = const FakeViewPadding(top: 24 * 2);
   tester.view.viewPadding = const FakeViewPadding(top: 24 * 2);
+  debugDisableShadows = false;
+  addTearDown(() => debugDisableShadows = true);
   await tester.pumpWidget(RepaintBoundary(key: _chave, child: w));
   for (var i = 0; i < 6; i++) {
     await tester.runAsync(
@@ -171,10 +174,36 @@ void main() {
     await salvar(tester, 'assistida2');
   });
 
+  testWidgets('Login', (tester) async {
+    await mostrar(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        home: const LoginPage(),
+      ),
+    );
+    await salvar(tester, 'login');
+  });
+
+  testWidgets('Assistidas', (tester) async {
+    await mostrar(tester, app(const MainShellPage()));
+    await tester.tap(find.text('Assistidas').last);
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await salvar(tester, 'assistidas');
+  });
+
   testWidgets('Mais', (tester) async {
     await mostrar(tester, app(const MainShellPage()));
     await tester.tap(find.text('Mais').last);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     await salvar(tester, 'mais');
   });
 }

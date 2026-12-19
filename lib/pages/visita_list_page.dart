@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../models/visita.dart';
@@ -177,8 +178,8 @@ class _VisitaListPageState extends State<VisitaListPage> {
                                 ? Icons.report_problem
                                 : Icons.check_circle,
                             color: v.houveDescumprimento
-                                ? Colors.red
-                                : Colors.green,
+                                ? EvaColors.danger
+                                : EvaColors.success,
                           ),
                           title: Text(
                             titulo,

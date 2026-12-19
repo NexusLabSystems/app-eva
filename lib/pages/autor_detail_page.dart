@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../models/autor.dart';
@@ -66,7 +67,7 @@ class _AutorDetailPageState extends State<AutorDetailPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Excluir', style: TextStyle(color: Colors.red)),
+            child: const Text('Excluir', style: TextStyle(color: EvaColors.danger)),
           ),
         ],
       ),

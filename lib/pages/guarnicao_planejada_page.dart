@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -117,7 +118,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remover', style: TextStyle(color: Colors.red)),
+            child: const Text('Remover', style: TextStyle(color: EvaColors.danger)),
           ),
         ],
       ),
@@ -191,13 +192,13 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
   Color _riscoBaseColor(String? grauRisco) {
     switch (_norm(grauRisco)) {
       case 'baixo':
-        return Colors.green;
+        return EvaColors.success;
       case 'medio':
-        return Colors.amber;
+        return EvaColors.warning;
       case 'alto':
-        return Colors.red;
+        return EvaColors.danger;
       default:
-        return Colors.blueGrey;
+        return EvaColors.textMuted;
     }
   }
 
@@ -246,7 +247,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     switch (alerta) {
       case _MpuAlerta.vencida:
         texto = 'MPU vencida';
-        cor = Colors.red;
+        cor = EvaColors.danger;
         break;
       case _MpuAlerta.venceHoje:
         texto = 'MPU vence hoje';
@@ -254,11 +255,11 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
         break;
       case _MpuAlerta.venceEm7Dias:
         texto = 'MPU vence ≤ 7 dias';
-        cor = Colors.amber;
+        cor = EvaColors.warning;
         break;
       default:
         texto = '';
-        cor = Colors.blueGrey;
+        cor = EvaColors.textMuted;
     }
 
     final bg = Color.alphaBlend(cor.withOpacity(0.16), Theme.of(context).colorScheme.surface);
@@ -279,7 +280,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     DateTime? ultimaVisitaHoje,
   }) {
     if (descumprimentoHoje) {
-      final cor = Colors.red;
+      final cor = EvaColors.danger;
       final bg = Color.alphaBlend(cor.withOpacity(0.14), Theme.of(context).colorScheme.surface);
       return Chip(
         label: Text(ultimaVisitaHoje == null
@@ -293,7 +294,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     }
 
     if (cumpridoHoje) {
-      final cor = Colors.green;
+      final cor = EvaColors.success;
       final bg = Color.alphaBlend(cor.withOpacity(0.14), Theme.of(context).colorScheme.surface);
       return Chip(
         label: Text(ultimaVisitaHoje == null
@@ -780,7 +781,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
                             context,
                             icon: Icons.error_outline,
                             texto: 'Atenção: $vencidas assistida(s) com MPU vencida na lista atual.',
-                            cor: Colors.red,
+                            cor: EvaColors.danger,
                           ),
                         if (venceHoje > 0)
                           _bannerTopo(
@@ -794,7 +795,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
                             context,
                             icon: Icons.schedule,
                             texto: 'Aviso: $vence7 assistida(s) com MPU vencendo em até 7 dias na lista atual.',
-                            cor: Colors.amber,
+                            cor: EvaColors.warning,
                           ),
 
                         // Header operacional
@@ -1008,7 +1009,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
                                                     value: 'remover',
                                                     child: ListTile(
                                                       dense: true,
-                                                      leading: Icon(Icons.delete, color: Colors.red),
+                                                      leading: Icon(Icons.delete, color: EvaColors.danger),
                                                       title: Text('Remover ponto'),
                                                     ),
                                                   ),
