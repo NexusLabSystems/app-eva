@@ -40,7 +40,18 @@ Future<void> semear(FakeFirebaseFirestore db) async {
   for (var i = 1; i <= 24; i++) {
     await db.collection('autores').doc('r$i').set({
       'nomeCompleto': 'Autor $i',
-      'vinculoPadrao': 'Ex-cônjuge',
+      'vinculoPadrao': i.isEven ? 'Ex-cônjuge' : 'Ex-companheiro',
+      'bairro': bairros[i % bairros.length],
+      'cidade': 'Cidade',
+      'uf': 'UF',
+      'situacao': ['Solto', 'Monitorado', 'Preso'][i % 3],
+      'possuiArmaFogo': i % 5 == 0 ? 'Sim' : 'Não',
+      'flagDescumprimentoMedida': i % 4 == 0,
+      'qtdDescumprimentos': i % 4 == 0 ? 2 : 0,
+      'profissao': 'Profissão',
+      'telefone': '(00) 00000-0000',
+      'dataNascimento': DateTime(1985, 3, i).millisecondsSinceEpoch,
+      'historicoViolencia': 'Texto de exemplo.',
     });
   }
   // agenda de hoje (PMP Alfa)
@@ -142,6 +153,25 @@ Future<void> semear(FakeFirebaseFirestore db) async {
           'descricao': 'Apoio em ocorrência no bairro Industrial.',
         },
       ],
+    });
+  }
+  // usuários (fictícios)
+  final usuarios = [
+    ('u1', 'Admin Exemplo', 'admin', true, 2),
+    ('u2', 'Sgt Exemplo', 'gestor', true, 2),
+    ('u3', 'Cb Alfa', 'guarnicao', true, 2),
+    ('u4', 'Sd Bravo', 'guarnicao', true, 1),
+    ('u5', 'Sd Charlie', 'guarnicao', false, 2),
+    ('u6', 'Cb Delta', 'guarnicao', true, 1),
+  ];
+  for (final (uid, nome, role, ativo, versao) in usuarios) {
+    await db.collection('users').doc(uid).set({
+      'nomeGuerra': nome,
+      'numeroOrdem': '000.000-$uid',
+      'email': '$uid@exemplo.com',
+      'role': role,
+      'ativo': ativo,
+      'versaoApp': versao,
     });
   }
 }

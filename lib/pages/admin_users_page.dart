@@ -6,9 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../models/app_user_profile.dart';
 import '../services/user_profile_service.dart';
+import '../ui/eva_widgets.dart';
 
 class AdminUsersPage extends StatefulWidget {
   const AdminUsersPage({super.key});
+
+  /// Só para os testes de tela (sem FirebaseAuth).
+  static String? uidSubstituto;
 
   @override
   State<AdminUsersPage> createState() => _AdminUsersPageState();
@@ -52,17 +56,6 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
         numeroOrdem.contains(q);
   }
 
-  Color _roleColor(String role) {
-    switch (role) {
-      case 'admin':
-        return EvaColors.danger;
-      case 'gestor':
-        return EvaColors.warning;
-      default:
-        return EvaColors.primary;
-    }
-  }
-
   String _roleLabel(String role) {
     switch (role) {
       case 'admin':
@@ -84,10 +77,12 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     String role = (data['role'] ?? 'guarnicao').toString().toLowerCase().trim();
     bool ativo = data['ativo'] == true;
 
-    final nomeCtrl =
-        TextEditingController(text: (data['nomeGuerra'] ?? '').toString());
-    final ordemCtrl =
-        TextEditingController(text: (data['numeroOrdem'] ?? '').toString());
+    final nomeCtrl = TextEditingController(
+      text: (data['nomeGuerra'] ?? '').toString(),
+    );
+    final ordemCtrl = TextEditingController(
+      text: (data['numeroOrdem'] ?? '').toString(),
+    );
 
     bool saving = false;
 
@@ -155,9 +150,9 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   const SnackBar(content: Text('Usuário atualizado.')),
                 );
               } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Erro ao salvar: $e')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('Erro ao salvar: $e')));
               } finally {
                 setSheetState(() => saving = false);
               }
@@ -177,15 +172,15 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   Text(
                     'Editar usuário',
                     style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     uid,
-                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+                    style: Theme.of(
+                      ctx,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -214,7 +209,10 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                     items: const [
                       DropdownMenuItem(value: 'admin', child: Text('Admin')),
                       DropdownMenuItem(value: 'gestor', child: Text('Gestor')),
-                      DropdownMenuItem(value: 'guarnicao', child: Text('Guarnição')),
+                      DropdownMenuItem(
+                        value: 'guarnicao',
+                        child: Text('Guarnição'),
+                      ),
                     ],
                     onChanged: saving
                         ? null
@@ -223,9 +221,13 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   const SizedBox(height: 12),
                   SwitchListTile(
                     value: ativo,
-                    onChanged: saving ? null : (v) => setSheetState(() => ativo = v),
+                    onChanged: saving
+                        ? null
+                        : (v) => setSheetState(() => ativo = v),
                     title: const Text('Usuário ativo'),
-                    subtitle: Text(ativo ? 'Acesso liberado' : 'Acesso pendente/bloqueado'),
+                    subtitle: Text(
+                      ativo ? 'Acesso liberado' : 'Acesso pendente/bloqueado',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -250,26 +252,31 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     );
   }
 
+  // Consultas guardadas: a busca e os filtros não refazem a leitura.
+  late final String? _uid =
+      AdminUsersPage.uidSubstituto ?? FirebaseAuth.instance.currentUser?.uid;
+  late final Stream<AppUserProfile?>? _perfilStream = _uid == null
+      ? null
+      : _profiles.watchProfile(_uid);
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _usersStream = _db
+      .collection('users')
+      .snapshots();
+
+  Widget _aviso(String texto) => Scaffold(
+    appBar: AppBar(title: const Text('Usuários')),
+    body: EvaEmptyState(icone: Icons.lock_outline, titulo: texto),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-
-    if (uid == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Usuários')),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Você precisa estar autenticado para acessar esta tela.'),
-          ),
-        ),
-      );
+    if (_perfilStream == null) {
+      return _aviso('Você precisa estar autenticado para acessar esta tela.');
     }
 
     return StreamBuilder<AppUserProfile?>(
-      stream: _profiles.watchProfile(uid),
+      stream: _perfilStream,
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
+        if (!snap.hasData && snap.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -277,309 +284,303 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
 
         final profile = snap.data;
         if (profile == null) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Usuários')),
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+          return _aviso('Perfil do usuário não encontrado.');
+        }
+        if (!profile.isAdmin) {
+          return _aviso('Acesso negado: apenas Admin pode gerenciar usuários.');
+        }
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Usuários')),
+          body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _usersStream,
+            builder: (context, snapUsers) {
+              if (snapUsers.hasError) {
+                return EvaEmptyState(
+                  icone: Icons.error_outline,
+                  titulo: 'Erro ao carregar usuários',
+                  texto: '${snapUsers.error}',
+                );
+              }
+              if (!snapUsers.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              final todos = snapUsers.data!.docs.map((d) {
+                final m = d.data();
+                m['uid'] = d.id;
+                return m;
+              }).toList();
+              final totalAtivos = todos.where((u) => u['ativo'] == true).length;
+              final totalPendentes = todos.length - totalAtivos;
+
+              final users = todos.where(_matchesFilters).toList()
+                ..sort((a, b) {
+                  final aAtivo = a['ativo'] == true;
+                  final bAtivo = b['ativo'] == true;
+                  if (aAtivo != bAtivo) return aAtivo ? 1 : -1;
+                  final an = (a['nomeGuerra'] ?? a['email'] ?? '').toString();
+                  final bn = (b['nomeGuerra'] ?? b['email'] ?? '').toString();
+                  return an.toLowerCase().compareTo(bn.toLowerCase());
+                });
+
+              Widget filtro(String valor, String rotulo) => Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(rotulo),
+                  showCheckmark: false,
+                  selected: _roleFilter == valor,
+                  onSelected: (_) => setState(() => _roleFilter = valor),
+                ),
+              );
+
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _Contador(
+                          valor: todos.length,
+                          rotulo: 'Todos',
+                          fundo: EvaColors.primarySoft,
+                          cor: EvaColors.primary,
+                          selecionado: _statusFilter == 'todos',
+                          onTap: () => setState(() => _statusFilter = 'todos'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _Contador(
+                          valor: totalAtivos,
+                          rotulo: 'Ativos',
+                          fundo: EvaColors.successSoft,
+                          cor: EvaColors.success,
+                          selecionado: _statusFilter == 'ativos',
+                          onTap: () => setState(() => _statusFilter = 'ativos'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _Contador(
+                          valor: totalPendentes,
+                          rotulo: 'Pendentes',
+                          fundo: EvaColors.warningSoft,
+                          cor: EvaColors.warning,
+                          selecionado: _statusFilter == 'pendentes',
+                          onTap: () =>
+                              setState(() => _statusFilter = 'pendentes'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'Nome de guerra, nº de ordem ou e-mail',
+                      prefixIcon: const Icon(Icons.search),
+                      isDense: true,
+                      suffixIcon: _searchCtrl.text.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setState(_searchCtrl.clear),
+                            ),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        filtro('todos', 'Todos os perfis'),
+                        filtro('admin', 'Admin'),
+                        filtro('gestor', 'Gestor'),
+                        filtro('guarnicao', 'Guarnição'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (users.isEmpty)
+                    const EvaEmptyState(
+                      icone: Icons.person_search_outlined,
+                      titulo: 'Nenhum usuário encontrado',
+                    )
+                  else
+                    for (final u in users)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _cartaoUsuario(u),
+                      ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _cartaoUsuario(Map<String, dynamic> u) {
+    final uid = (u['uid'] ?? '').toString();
+    final email = (u['email'] ?? '').toString();
+    final nomeGuerra = (u['nomeGuerra'] ?? '').toString();
+    final numeroOrdem = (u['numeroOrdem'] ?? '').toString();
+    final role = (u['role'] ?? 'guarnicao').toString().toLowerCase();
+    final ativo = u['ativo'] == true;
+    final versao = u['versaoApp'];
+
+    final tomPerfil = switch (role) {
+      'admin' => EvaTom.perigo,
+      'gestor' => EvaTom.alerta,
+      _ => EvaTom.roxo,
+    };
+
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: ativo ? EvaColors.border : EvaColors.warning,
+          width: ativo ? 1 : 1.4,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openEditUserSheet(uid: uid, data: u),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          child: Row(
+            children: [
+              EvaIconSquare(
+                icone: ativo
+                    ? Icons.verified_user_outlined
+                    : Icons.hourglass_empty,
+                fundo: ativo ? EvaColors.primarySoft : EvaColors.warningSoft,
+                cor: ativo ? EvaColors.primary : EvaColors.warning,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Perfil do usuário não encontrado no Firestore.'),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () => FirebaseAuth.instance.signOut(),
-                      child: const Text('Sair'),
+                    Text(
+                      nomeGuerra.isNotEmpty
+                          ? nomeGuerra
+                          : (email.isNotEmpty ? email : uid),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: EvaColors.text,
+                      ),
+                    ),
+                    Text(
+                      [
+                        if (numeroOrdem.isNotEmpty) 'Nº $numeroOrdem',
+                        if (email.isNotEmpty && nomeGuerra.isNotEmpty) email,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: EvaColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        EvaBadge(_roleLabel(role), tom: tomPerfil),
+                        ativo
+                            ? const EvaBadge('Ativo', tom: EvaTom.sucesso)
+                            : const EvaBadge(
+                                'Aguardando liberação',
+                                tom: EvaTom.alerta,
+                              ),
+                        if (versao is num && versao >= 2)
+                          EvaBadge('App v${versao.toInt()}')
+                        else
+                          const EvaBadge(
+                            'App desatualizado',
+                            tom: EvaTom.alerta,
+                            icone: Icons.system_update,
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
-          );
-        }
+              const Icon(Icons.chevron_right, color: EvaColors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-        if (!profile.isAdmin) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Usuários')),
-            body: const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Acesso negado: apenas Admin pode gerenciar usuários.'),
+class _Contador extends StatelessWidget {
+  final int valor;
+  final String rotulo;
+  final Color fundo;
+  final Color cor;
+  final bool selecionado;
+  final VoidCallback onTap;
+
+  const _Contador({
+    required this.valor,
+    required this.rotulo,
+    required this.fundo,
+    required this.cor,
+    required this.selecionado,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: fundo,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selecionado ? cor : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$valor',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontHeading,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: cor,
+                ),
               ),
-            ),
-          );
-        }
-
-        final theme = Theme.of(context);
-        final cs = theme.colorScheme;
-        final isDark = theme.brightness == Brightness.dark;
-
-        final pageBg = isDark ? const Color(0xFF0B0D12) : cs.surface;
-        final cardBg = isDark ? const Color(0xFF10131A) : cs.surfaceContainerHighest;
-        final cardBorder = isDark
-            ? Colors.white.withOpacity(0.06)
-            : Colors.black.withOpacity(0.08);
-
-        return Scaffold(
-          backgroundColor: pageBg,
-          appBar: AppBar(
-            backgroundColor: pageBg,
-            elevation: 0,
-            title: Text(
-              'Gerenciar usuários',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Sair',
-                icon: const Icon(Icons.logout),
-                onPressed: () => FirebaseAuth.instance.signOut(),
+              Text(
+                rotulo,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: cor,
+                ),
               ),
             ],
           ),
-          body: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              children: [
-                // Busca + filtros
-                Container(
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: cardBorder),
-                    boxShadow: [
-                      BoxShadow(
-                        blurRadius: 16,
-                        offset: const Offset(0, 10),
-                        color: Colors.black.withOpacity(isDark ? 0.40 : 0.08),
-                      ),
-                    ],
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: _searchCtrl,
-                          decoration: InputDecoration(
-                            hintText: 'Buscar por Nome de Guerra, Nº Ordem, email ou UID',
-                            prefixIcon: const Icon(Icons.search),
-                            suffixIcon: _searchCtrl.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: () => setState(_searchCtrl.clear),
-                                  ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                value: _roleFilter,
-                                decoration: const InputDecoration(
-                                  labelText: 'Perfil',
-                                  border: OutlineInputBorder(),
-                                ),
-                                items: const [
-                                  DropdownMenuItem(value: 'todos', child: Text('Todos')),
-                                  DropdownMenuItem(value: 'admin', child: Text('Admin')),
-                                  DropdownMenuItem(value: 'gestor', child: Text('Gestor')),
-                                  DropdownMenuItem(value: 'guarnicao', child: Text('Guarnição')),
-                                ],
-                                onChanged: (v) => setState(() => _roleFilter = v ?? 'todos'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                value: _statusFilter,
-                                decoration: const InputDecoration(
-                                  labelText: 'Status',
-                                  border: OutlineInputBorder(),
-                                ),
-                                items: const [
-                                  DropdownMenuItem(value: 'todos', child: Text('Todos')),
-                                  DropdownMenuItem(value: 'ativos', child: Text('Ativos')),
-                                  DropdownMenuItem(value: 'pendentes', child: Text('Pendentes')),
-                                ],
-                                onChanged: (v) => setState(() => _statusFilter = v ?? 'todos'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                Expanded(
-                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: _db.collection('users').snapshots(),
-                    builder: (context, snapUsers) {
-                      if (snapUsers.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      if (snapUsers.hasError) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Text('Erro ao carregar usuários: ${snapUsers.error}'),
-                          ),
-                        );
-                      }
-
-                      final docs = snapUsers.data?.docs ?? [];
-                      final users = docs.map((d) {
-                        final m = d.data();
-                        m['uid'] = d.id;
-                        return m;
-                      }).where(_matchesFilters).toList();
-
-                      users.sort((a, b) {
-                        final aAtivo = a['ativo'] == true;
-                        final bAtivo = b['ativo'] == true;
-                        if (aAtivo != bAtivo) return aAtivo ? 1 : -1;
-
-                        final an = (a['nomeGuerra'] ?? a['email'] ?? '').toString();
-                        final bn = (b['nomeGuerra'] ?? b['email'] ?? '').toString();
-                        return an.toLowerCase().compareTo(bn.toLowerCase());
-                      });
-
-                      if (users.isEmpty) {
-                        return Center(
-                          child: Text(
-                            'Nenhum usuário encontrado.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        );
-                      }
-
-                      return ListView.separated(
-                        itemCount: users.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) {
-                          final u = users[i];
-
-                          final uid = (u['uid'] ?? '').toString();
-                          final email = (u['email'] ?? '').toString();
-                          final nomeGuerra = (u['nomeGuerra'] ?? '').toString();
-                          final numeroOrdem = (u['numeroOrdem'] ?? '').toString();
-                          final role = (u['role'] ?? 'guarnicao').toString().toLowerCase();
-                          final ativo = u['ativo'] == true;
-
-                          final badgeColor = _roleColor(role);
-
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: cardBg,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: cardBorder),
-                              boxShadow: [
-                                BoxShadow(
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 10),
-                                  color: Colors.black.withOpacity(isDark ? 0.40 : 0.08),
-                                ),
-                              ],
-                            ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              onTap: () => _openEditUserSheet(uid: uid, data: u),
-                              leading: CircleAvatar(
-                                backgroundColor: badgeColor.withOpacity(0.18),
-                                child: Icon(
-                                  ativo ? Icons.verified_user_outlined : Icons.hourglass_empty,
-                                  color: badgeColor,
-                                ),
-                              ),
-                              title: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      nomeGuerra.isNotEmpty
-                                          ? '$nomeGuerra (${numeroOrdem.isEmpty ? '—' : numeroOrdem})'
-                                          : (email.isNotEmpty ? email : uid),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: badgeColor.withOpacity(0.18),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: badgeColor.withOpacity(0.35)),
-                                    ),
-                                    child: Text(
-                                      _roleLabel(role),
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: badgeColor,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (email.isNotEmpty)
-                                      Text(
-                                        email,
-                                        style: theme.textTheme.bodySmall?.copyWith(
-                                          color: cs.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          ativo ? Icons.lock_open_outlined : Icons.lock_outline,
-                                          size: 16,
-                                          color: ativo ? EvaColors.success : EvaColors.warning,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          ativo ? 'Ativo' : 'Pendente/Bloqueado',
-                                          style: theme.textTheme.bodySmall?.copyWith(
-                                            color: cs.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              trailing: const Icon(Icons.chevron_right),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

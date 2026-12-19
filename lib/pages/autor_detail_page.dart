@@ -9,6 +9,8 @@ import '../services/assistida_autor_service.dart';
 import '../services/assistida_service.dart';
 import '../services/autor_service.dart';
 
+import '../ui/eva_widgets.dart';
+import 'assistida_detail_page.dart';
 import 'autor_form_page.dart';
 
 class AutorDetailPage extends StatefulWidget {
@@ -42,7 +44,11 @@ class _AutorDetailPageState extends State<AutorDetailPage> {
   int _calcularIdade(DateTime nascimento) {
     final hoje = DateTime.now();
     int idade = hoje.year - nascimento.year;
-    final aniversarioEsteAno = DateTime(hoje.year, nascimento.month, nascimento.day);
+    final aniversarioEsteAno = DateTime(
+      hoje.year,
+      nascimento.month,
+      nascimento.day,
+    );
     if (aniversarioEsteAno.isAfter(hoje)) idade--;
     return idade;
   }
@@ -67,7 +73,10 @@ class _AutorDetailPageState extends State<AutorDetailPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Excluir', style: TextStyle(color: EvaColors.danger)),
+            child: const Text(
+              'Excluir',
+              style: TextStyle(color: EvaColors.danger),
+            ),
           ),
         ],
       ),
@@ -76,10 +85,7 @@ class _AutorDetailPageState extends State<AutorDetailPage> {
     if (confirma != true) return;
 
     try {
-      await _autorService.excluirAutor(
-        autor.id!,
-        fotoUrl: autor.fotoUrl,
-      );
+      await _autorService.excluirAutor(autor.id!, fotoUrl: autor.fotoUrl);
 
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -89,16 +95,16 @@ class _AutorDetailPageState extends State<AutorDetailPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao excluir autor: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Erro ao excluir autor: $e')));
     }
   }
 
   Future<void> _abrirEdicao() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => AutorFormPage(initial: autor)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => AutorFormPage(initial: autor)));
 
     final id = autor.id;
     if (id == null) return;
@@ -111,137 +117,215 @@ class _AutorDetailPageState extends State<AutorDetailPage> {
     }
   }
 
+  // Consultas guardadas: não se repetem a cada redesenho da tela.
+  late final Stream<List<AssistidaAutor>> _vinculosStream = _vinculoService
+      .listarVinculosPorAutor(widget.autor.id ?? '');
+  final Map<String, Future<Assistida?>> _assistidas = {};
+
+  Future<Assistida?> _assistida(String id) =>
+      _assistidas.putIfAbsent(id, () => _assistidaService.buscarPorId(id));
+
   @override
   Widget build(BuildContext context) {
+    final nasc = autor.dataNascimento;
+    final endereco = [
+      [
+        autor.logradouro,
+        autor.numero,
+      ].where((e) => (e ?? '').trim().isNotEmpty).join(', '),
+      autor.bairro,
+      [
+        autor.cidade,
+        autor.uf,
+      ].where((e) => (e ?? '').trim().isNotEmpty).join('/'),
+    ].where((e) => (e ?? '').trim().isNotEmpty).join(' · ');
+    final arma = (autor.possuiArmaFogo ?? '').toLowerCase().startsWith('s');
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(autor.nomeCompleto),
+        title: const Text('Autor'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit),
+            tooltip: 'Editar',
+            icon: const Icon(Icons.edit_outlined),
             onPressed: autor.id == null ? null : _abrirEdicao,
           ),
           IconButton(
-            icon: const Icon(Icons.delete),
+            tooltip: 'Excluir',
+            icon: const Icon(Icons.delete_outline),
             onPressed: autor.id == null ? null : _confirmarExclusao,
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
         children: [
           Center(
             child: CircleAvatar(
-              radius: 45,
-              backgroundImage:
-                  autor.fotoUrl != null ? NetworkImage(autor.fotoUrl!) : null,
+              radius: 44,
+              backgroundColor: EvaColors.neutralSoft,
+              backgroundImage: autor.fotoUrl != null
+                  ? NetworkImage(autor.fotoUrl!)
+                  : null,
               child: autor.fotoUrl == null
-                  ? const Icon(Icons.person, size: 40)
+                  ? const Icon(
+                      Icons.person,
+                      size: 44,
+                      color: EvaColors.textMuted,
+                    )
                   : null,
             ),
           ),
-          const SizedBox(height: 16),
-
+          const SizedBox(height: 12),
           Text(
-            'Dados do Autor',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Nome: ${autor.nomeCompleto}'),
-                  if ((autor.alcunha ?? '').isNotEmpty)
-                    Text('Alcunha: ${autor.alcunha}'),
-                  if ((autor.profissao ?? '').isNotEmpty)
-                    Text('Profissão: ${autor.profissao}'),
-                  if (autor.dataNascimento != null)
-                    Text(
-                      'Nascimento: ${_formatarData(autor.dataNascimento!)} (idade: ${_calcularIdade(autor.dataNascimento!)} anos)',
-                    ),
-                  if ((autor.telefone ?? '').isNotEmpty)
-                    Text('Telefone: ${autor.telefone}'),
-                  if ((autor.bairro ?? '').isNotEmpty ||
-                      (autor.cidade ?? '').isNotEmpty)
-                    Text(
-                      'Endereço: ${autor.logradouro ?? ''} ${autor.numero ?? ''} - ${autor.bairro ?? ''} - ${autor.cidade ?? ''}/${autor.uf ?? ''}',
-                    ),
-                  if ((autor.vinculoPadrao ?? '').isNotEmpty)
-                    Text('Vínculo padrão: ${autor.vinculoPadrao}'),
-                  if ((autor.situacao ?? '').isNotEmpty)
-                    Text('Situação: ${autor.situacao}'),
-                  if ((autor.possuiArmaFogo ?? '').isNotEmpty)
-                    Text('Possui arma de fogo: ${autor.possuiArmaFogo}'),
-                  if ((autor.historicoViolencia ?? '').isNotEmpty)
-                    Text('Histórico: ${autor.historicoViolencia}'),
-                  if (autor.flagDescumprimentoMedida == true)
-                    Text(
-                      'Já houve descumprimento (qtd: ${autor.qtdDescumprimentos ?? 0})',
-                    ),
-                  if ((autor.observacoesAutor ?? '').isNotEmpty)
-                    Text('Obs.: ${autor.observacoesAutor}'),
-                ],
-              ),
+            autor.nomeCompleto,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: AppTheme.fontHeading,
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              color: EvaColors.text,
             ),
           ),
-          const SizedBox(height: 16),
-
-          Text(
-            'Assistidas vinculadas',
-            style: Theme.of(context).textTheme.titleMedium,
+          if ((autor.alcunha ?? '').isNotEmpty)
+            Text(
+              'Alcunha: ${autor.alcunha}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: EvaColors.textMuted),
+            ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if ((autor.situacao ?? '').isNotEmpty)
+                EvaBadge(autor.situacao!, tom: EvaTom.roxo),
+              if (arma)
+                const EvaBadge(
+                  'Possui arma de fogo',
+                  tom: EvaTom.perigo,
+                  icone: Icons.warning_amber_rounded,
+                ),
+              if (autor.flagDescumprimentoMedida == true)
+                EvaBadge(
+                  'Descumpriu ${autor.qtdDescumprimentos ?? 0}x',
+                  tom: EvaTom.alerta,
+                ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 18),
 
-          StreamBuilder<List<AssistidaAutor>>(
-            stream: _vinculoService.listarVinculosPorAutor(autor.id ?? ''),
-            builder: (context, vinculoSnapshot) {
-              if (vinculoSnapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (vinculoSnapshot.hasError) {
-                return Text('Erro ao carregar vínculos: ${vinculoSnapshot.error}');
-              }
+          EvaSectionCard(
+            titulo: 'Dados pessoais',
+            icone: Icons.badge_outlined,
+            child: Column(
+              children: [
+                EvaInfoRow(
+                  'Nascimento',
+                  nasc == null
+                      ? null
+                      : '${_formatarData(nasc)} (${_calcularIdade(nasc)} anos)',
+                ),
+                EvaInfoRow('Profissão', autor.profissao),
+                EvaInfoRow('Telefone', autor.telefone),
+                EvaInfoRow('Endereço', endereco),
+                EvaInfoRow('Vínculo padrão', autor.vinculoPadrao),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          EvaSectionCard(
+            titulo: 'Risco e histórico',
+            icone: Icons.shield_outlined,
+            child: Column(
+              children: [
+                EvaInfoRow('Situação', autor.situacao),
+                EvaInfoRow('Arma de fogo', autor.possuiArmaFogo),
+                EvaInfoRow(
+                  'Descumpriu',
+                  autor.flagDescumprimentoMedida == true
+                      ? '${autor.qtdDescumprimentos ?? 0}'
+                      : null,
+                ),
+                EvaInfoRow('Histórico', autor.historicoViolencia),
+                EvaInfoRow('Observações', autor.observacoesAutor),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
 
-              final vinculos = vinculoSnapshot.data ?? [];
-              if (vinculos.isEmpty) {
-                return const Text('Nenhuma assistida vinculada.');
-              }
-
-              return Column(
-                children: vinculos.map((v) {
-                  return FutureBuilder<Assistida?>(
-                    future: _assistidaService.buscarPorId(v.idAssistida),
-                    builder: (context, assistidaSnapshot) {
-                      if (assistidaSnapshot.connectionState == ConnectionState.waiting) {
-                        return const ListTile(
-                          title: Text('Carregando assistida...'),
-                        );
-                      }
-                      if (assistidaSnapshot.hasError) {
-                        return ListTile(
-                          title: Text('Erro ao carregar assistida: ${assistidaSnapshot.error}'),
-                        );
-                      }
-
-                      final a = assistidaSnapshot.data;
-                      if (a == null) {
-                        return const ListTile(title: Text('Assistida não encontrada'));
-                      }
-
-                      return ListTile(
-                        title: Text(a.nomeCompleto),
-                        subtitle: (v.tipoVinculo ?? '').isNotEmpty
-                            ? Text('Vínculo: ${v.tipoVinculo}')
-                            : null,
-                      );
-                    },
+          EvaSectionCard(
+            titulo: 'Assistidas vinculadas',
+            icone: Icons.link,
+            child: StreamBuilder<List<AssistidaAutor>>(
+              stream: _vinculosStream,
+              builder: (context, vinculoSnapshot) {
+                if (vinculoSnapshot.hasError) {
+                  return Text(
+                    'Erro ao carregar vínculos: ${vinculoSnapshot.error}',
                   );
-                }).toList(),
-              );
-            },
+                }
+                if (!vinculoSnapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+
+                final vinculos = vinculoSnapshot.data!;
+                if (vinculos.isEmpty) {
+                  return const Text(
+                    'Nenhuma assistida vinculada.',
+                    style: TextStyle(color: EvaColors.textMuted),
+                  );
+                }
+
+                return Column(
+                  children: [
+                    for (final v in vinculos)
+                      FutureBuilder<Assistida?>(
+                        future: _assistida(v.idAssistida),
+                        builder: (context, snap) {
+                          final a = snap.data;
+                          final carregando =
+                              snap.connectionState == ConnectionState.waiting;
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const EvaIconSquare(
+                              icone: Icons.person_outline,
+                              tamanho: 36,
+                            ),
+                            title: Text(
+                              carregando
+                                  ? 'Carregando...'
+                                  : (a?.nomeCompleto ??
+                                        'Assistida não encontrada'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: (v.tipoVinculo ?? '').isNotEmpty
+                                ? Text('Vínculo: ${v.tipoVinculo}')
+                                : null,
+                            trailing: a == null
+                                ? null
+                                : const Icon(Icons.chevron_right),
+                            onTap: a == null
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          AssistidaDetailPage(assistida: a),
+                                    ),
+                                  ),
+                          );
+                        },
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),

@@ -18,6 +18,10 @@ import 'package:patrulha_maria_da_penha/models/assistida.dart';
 import 'package:patrulha_maria_da_penha/pages/assistida_detail_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_agenda_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_planejada_page.dart';
+import 'package:patrulha_maria_da_penha/pages/admin_users_page.dart';
+import 'package:patrulha_maria_da_penha/pages/autor_list_page.dart';
+import 'package:patrulha_maria_da_penha/pages/autor_detail_page.dart';
+import 'package:patrulha_maria_da_penha/models/autor.dart';
 import 'package:patrulha_maria_da_penha/pages/relatorio_servico_dia_list_page.dart';
 import 'package:patrulha_maria_da_penha/pages/visita_form_page.dart';
 import 'package:patrulha_maria_da_penha/pages/login_page.dart';
@@ -117,6 +121,7 @@ void main() {
     await _carregarFontes();
     GuarnicaoAgendaPage.semMapaNativo = true;
     MapaAssistidasPage.semMapaNativo = true;
+    AdminUsersPage.uidSubstituto = 'u1';
   });
 
   setUp(() async {
@@ -248,5 +253,36 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await salvar(tester, 'relatorio');
+  });
+
+  Future<void> esperar(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  testWidgets('Autores', (tester) async {
+    await mostrar(tester, app(const AutorListPage()));
+    await esperar(tester);
+    await salvar(tester, 'autores');
+  });
+
+  testWidgets('Ficha do autor', (tester) async {
+    final snap = await tester.runAsync(
+      () => db.collection('autores').doc('r3').get(),
+    );
+    final autor = Autor.fromMap('r3', snap!.data()!);
+    await mostrar(tester, app(AutorDetailPage(autor: autor)));
+    await esperar(tester);
+    await salvar(tester, 'autor');
+  });
+
+  testWidgets('Usuários', (tester) async {
+    await mostrar(tester, app(const AdminUsersPage()));
+    await esperar(tester);
+    await salvar(tester, 'usuarios');
   });
 }
