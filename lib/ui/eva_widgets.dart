@@ -383,42 +383,44 @@ class EvaSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: EvaColors.border),
+        side: const BorderSide(color: EvaColors.border),
       ),
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (titulo != null) ...[
-            Row(
-              children: [
-                if (icone != null) ...[
-                  EvaIconSquare(icone: icone!, tamanho: 32),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Text(
-                    titulo!,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontHeading,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      color: EvaColors.text,
+      child: Container(
+        width: double.infinity,
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (titulo != null) ...[
+              Row(
+                children: [
+                  if (icone != null) ...[
+                    EvaIconSquare(icone: icone!, tamanho: 32),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Text(
+                      titulo!,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontHeading,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: EvaColors.text,
+                      ),
                     ),
                   ),
-                ),
-                if (trailing != null) trailing!,
-              ],
-            ),
-            const SizedBox(height: 12),
+                  if (trailing != null) trailing!,
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            child,
           ],
-          child,
-        ],
+        ),
       ),
     );
   }
@@ -443,10 +445,7 @@ class EvaInfoRow extends StatelessWidget {
             width: 118,
             child: Text(
               rotulo,
-              style: const TextStyle(
-                fontSize: 13,
-                color: EvaColors.textMuted,
-              ),
+              style: const TextStyle(fontSize: 13, color: EvaColors.textMuted),
             ),
           ),
           Expanded(

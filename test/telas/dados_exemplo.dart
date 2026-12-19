@@ -24,10 +24,12 @@ Future<void> semear(FakeFirebaseFirestore db) async {
       'varaComarca': 'Vara de Violência Doméstica',
       'tipoMedidaPrincipal': 'Afastamento do lar',
       'situacaoMedida': 'Vigente',
-      'dataConcessaoMedida':
-          dia0.subtract(const Duration(days: 120)).millisecondsSinceEpoch,
-      'dataValidadeMedida':
-          dia0.add(Duration(days: 20 + i * 3)).millisecondsSinceEpoch,
+      'dataConcessaoMedida': dia0
+          .subtract(const Duration(days: 120))
+          .millisecondsSinceEpoch,
+      'dataValidadeMedida': dia0
+          .add(Duration(days: 20 + i * 3))
+          .millisecondsSinceEpoch,
       'grauRisco': riscos[i % riscos.length],
       'ativa': true,
       'latitude': -3.0 - i / 1000,
@@ -73,6 +75,14 @@ Future<void> semear(FakeFirebaseFirestore db) async {
       'observacoesGerais': 'Observação de exemplo.',
     });
   }
+  await db.collection('assistidas_autores').add({
+    'idAssistida': 'a3',
+    'idAutor': 'r3',
+    'tipoVinculo': 'Ex-cônjuge',
+    'dataRegistroVinculo': dia0
+        .subtract(const Duration(days: 90))
+        .millisecondsSinceEpoch,
+  });
   // visitas já feitas hoje para 2 itens da agenda
   for (final id in ['a1', 'a2']) {
     await db.collection('visitas').add({

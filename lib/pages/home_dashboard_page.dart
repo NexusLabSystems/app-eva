@@ -449,11 +449,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                           runSpacing: gap,
                           children: [
                             for (final a in atalhos)
-                              SizedBox(
-                                width: largura,
-                                height: 108,
-                                child: a,
-                              ),
+                              SizedBox(width: largura, height: 108, child: a),
                           ],
                         );
                       },

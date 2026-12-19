@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../app_theme.dart';
+import '../ui/eva_widgets.dart';
 import '../models/assistida.dart';
 import '../models/visita.dart';
 import '../services/visita_service.dart';
@@ -8,10 +10,7 @@ import '../services/visita_service.dart';
 class VisitaFormPage extends StatefulWidget {
   final Assistida assistida;
 
-  const VisitaFormPage({
-    super.key,
-    required this.assistida,
-  });
+  const VisitaFormPage({super.key, required this.assistida});
 
   @override
   State<VisitaFormPage> createState() => _VisitaFormPageState();
@@ -193,9 +192,9 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
       Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao salvar visita: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao salvar visita: $e')));
       }
     } finally {
       if (mounted) {
@@ -206,255 +205,492 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
     }
   }
 
+  void _escolherSituacao(String s) {
+    setState(() {
+      _situacaoSelecionada = s;
+      // Situação que já indica descumprimento liga a chave automaticamente.
+      if (s.toLowerCase().contains('descumprimento')) {
+        _houveDescumprimento = true;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final assistida = widget.assistida;
+    final endereco = [
+      if ((assistida.logradouro ?? '').trim().isNotEmpty)
+        [
+          assistida.logradouro!.trim(),
+          if ((assistida.numero ?? '').trim().isNotEmpty)
+            assistida.numero!.trim(),
+        ].join(', '),
+      if ((assistida.bairro ?? '').trim().isNotEmpty) assistida.bairro!.trim(),
+      if ((assistida.cidade ?? '').trim().isNotEmpty) assistida.cidade!.trim(),
+    ].join(' · ');
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Registrar visita - ${assistida.nomeCompleto}'),
+      appBar: AppBar(title: const Text('Registrar visita')),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: EvaColors.border)),
+          ),
+          child: FilledButton.icon(
+            onPressed: _salvando ? null : _salvar,
+            icon: _salvando
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.check),
+            label: Text(_salvando ? 'Salvando…' : 'Salvar visita'),
+          ),
+        ),
       ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (assistida.ativa == false) ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            // Assistida
+            EvaSectionCard(
+              child: Row(
+                children: [
+                  const EvaIconSquare(icone: Icons.person_outline, tamanho: 44),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.pause_circle_filled,
-                          color: Colors.red.shade700,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Assistida INATIVA',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Esta assistida está marcada como inativa. '
-                                'Para registrar uma visita mesmo assim, confirme abaixo.',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
+                        Text(
+                          assistida.nomeCompleto,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.fontHeading,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
                           ),
+                        ),
+                        if (endereco.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            endereco,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: EvaColors.textMuted,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            EvaBadge.risco(assistida.grauRisco),
+                            if (assistida.ativa == false)
+                              const EvaBadge('Inativa', tom: EvaTom.perigo),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                CheckboxListTile(
-                  value: _confirmarVisitaEmAssistidaInativa,
-                  onChanged: (v) {
-                    setState(() {
-                      _confirmarVisitaEmAssistidaInativa = v ?? false;
-                    });
-                  },
-                  title: const Text('Confirmo que devo registrar visita mesmo com a assistida INATIVA'),
-                  controlAffinity: ListTileControlAffinity.leading,
-                ),
-                const SizedBox(height: 12),
-              ],
-
-              // Cabeçalho Assistida
-              Text(
-                'Assistida',
-                style: Theme.of(context).textTheme.titleMedium,
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                assistida.nomeCompleto,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              if ((assistida.bairro ?? '').isNotEmpty ||
-                  (assistida.cidade ?? '').isNotEmpty)
-                Text(
-                  [
-                    if ((assistida.bairro ?? '').isNotEmpty)
-                      'Bairro: ${assistida.bairro}',
-                    if ((assistida.cidade ?? '').isNotEmpty)
-                      'Cidade: ${assistida.cidade}',
-                  ].join(' • '),
-                ),
-              const SizedBox(height: 16),
+            ),
 
-              // Data / hora
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Data e horário da visita'),
-                subtitle: Text(_formatarDataHora(_dataHora)),
-                trailing: IconButton(
-                  icon: const Icon(Icons.calendar_today),
-                  onPressed: _selecionarDataHora,
+            if (assistida.ativa == false) ...[
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: EvaColors.dangerSoft,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ),
-              const SizedBox(height: 16),
-
-              // Guarnição (dropdown)
-              DropdownButtonFormField<String>(
-                value: _guarnicaoSelecionada,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Guarnição (PMP Alfa / Bravo / Charlie / Delta)',
-                  border: OutlineInputBorder(),
-                ),
-                items: _guarnicoes
-                    .map(
-                      (g) => DropdownMenuItem<String>(
-                        value: g,
-                        child: Text(g),
+                padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Assistida inativa',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: EvaColors.dangerText,
                       ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _guarnicaoSelecionada = value;
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Selecione a guarnição responsável';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Situação encontrada (dropdown)
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Situação encontrada',
-                  border: OutlineInputBorder(),
-                ),
-                items: _situacoesPadrao
-                    .map(
-                      (s) => DropdownMenuItem<String>(
-                        value: s,
-                        child: Text(s),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Para registrar uma visita mesmo assim, confirme abaixo.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: EvaColors.dangerText,
                       ),
-                    )
-                    .toList(),
-                value: _situacaoSelecionada,
-                onChanged: (value) {
-                  setState(() {
-                    _situacaoSelecionada = value;
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Selecione a situação encontrada';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Descumprimento
-              SwitchListTile(
-                title:
-                    const Text('Houve descumprimento da medida protetiva?'),
-                value: _houveDescumprimento,
-                onChanged: (value) {
-                  setState(() {
-                    _houveDescumprimento = value;
-                  });
-                },
-              ),
-              const SizedBox(height: 8),
-
-              // Observações
-              TextFormField(
-                controller: _observacoesController,
-                decoration: const InputDecoration(
-                  labelText: 'Observações (opcional)',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 16),
-
-              // GPS
-              Card(
-                elevation: 1,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Localização da guarnição (GPS)',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 8),
-                      if (_latitude != null && _longitude != null)
-                        Text(
-                          'Lat: ${_latitude!.toStringAsFixed(6)}  •  '
-                          'Lng: ${_longitude!.toStringAsFixed(6)}',
-                        )
-                      else
-                        const Text(
-                          'Toque em "Obter localização atual" para registrar '
-                          'onde a guarnição está durante a visita.',
+                    ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _confirmarVisitaEmAssistidaInativa,
+                        onChanged: (v) => setState(
+                          () => _confirmarVisitaEmAssistidaInativa = v ?? false,
                         ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: _carregandoLocal
-                                  ? null
-                                  : _obterLocalizacaoAtual,
-                              icon: _carregandoLocal
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.my_location),
-                              label: const Text('Obter localização atual'),
-                            ),
+                        title: const Text(
+                          'Confirmo o registro com a assistida inativa',
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 20),
+            const EvaSectionTitle('Quando'),
+            const SizedBox(height: 8),
+            Material(
+              color: EvaColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: EvaColors.border),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _selecionarDataHora,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule,
+                        color: EvaColors.primary,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _formatarDataHora(_dataHora),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
+                        ),
+                      ),
+                      const Text(
+                        'Alterar',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: EvaColors.primary,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
+            ),
 
-              const SizedBox(height: 24),
-
-              // Botão salvar
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _salvando ? null : _salvar,
-                  icon: _salvando
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
+            const SizedBox(height: 20),
+            const EvaSectionTitle('Guarnição'),
+            const SizedBox(height: 8),
+            FormField<String>(
+              validator: (_) => (_guarnicaoSelecionada ?? '').isEmpty
+                  ? 'Selecione a guarnição responsável'
+                  : null,
+              builder: (field) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      for (final g in _guarnicoes) ...[
+                        Expanded(
+                          child: _OpcaoCurta(
+                            texto: g.replaceFirst('PMP ', ''),
+                            ativo: g == _guarnicaoSelecionada,
+                            onTap: () {
+                              setState(() => _guarnicaoSelecionada = g);
+                              field.didChange(g);
+                            },
                           ),
-                        )
-                      : const Icon(Icons.save),
-                  label: const Text('Salvar visita'),
+                        ),
+                        if (g != _guarnicoes.last) const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                  if (field.hasError) _ErroCampo(field.errorText!),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            const EvaSectionTitle('Situação encontrada'),
+            const SizedBox(height: 8),
+            FormField<String>(
+              validator: (_) => (_situacaoSelecionada ?? '').isEmpty
+                  ? 'Selecione a situação encontrada'
+                  : null,
+              builder: (field) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final s in _situacoesPadrao)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _OpcaoSituacao(
+                        texto: s,
+                        ativo: s == _situacaoSelecionada,
+                        onTap: () {
+                          _escolherSituacao(s);
+                          field.didChange(s);
+                        },
+                      ),
+                    ),
+                  if (field.hasError) _ErroCampo(field.errorText!),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              decoration: BoxDecoration(
+                color: _houveDescumprimento
+                    ? EvaColors.dangerSoft
+                    : EvaColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _houveDescumprimento
+                      ? EvaColors.danger
+                      : EvaColors.border,
                 ),
               ),
-            ],
+              child: Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  secondary: Icon(
+                    Icons.warning_amber_rounded,
+                    color: _houveDescumprimento
+                        ? EvaColors.danger
+                        : EvaColors.textMuted,
+                  ),
+                  title: Text(
+                    'Houve descumprimento da medida?',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _houveDescumprimento
+                          ? EvaColors.dangerText
+                          : EvaColors.text,
+                    ),
+                  ),
+                  value: _houveDescumprimento,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: EvaColors.danger,
+                  onChanged: (v) => setState(() => _houveDescumprimento = v),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            const EvaSectionTitle('Observações'),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _observacoesController,
+              decoration: const InputDecoration(hintText: 'Opcional'),
+              minLines: 3,
+              maxLines: 6,
+            ),
+
+            const SizedBox(height: 20),
+            const EvaSectionTitle('Localização da guarnição'),
+            const SizedBox(height: 8),
+            if (_latitude != null && _longitude != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      color: EvaColors.success,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Registrada: ${_latitude!.toStringAsFixed(5)}, '
+                        '${_longitude!.toStringAsFixed(5)}',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: EvaColors.success,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            OutlinedButton.icon(
+              onPressed: _carregandoLocal ? null : _obterLocalizacaoAtual,
+              icon: _carregandoLocal
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location),
+              label: Text(
+                _latitude == null
+                    ? 'Usar minha localização atual'
+                    : 'Atualizar localização',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErroCampo extends StatelessWidget {
+  final String texto;
+  const _ErroCampo(this.texto);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, left: 4),
+      child: Text(
+        texto,
+        style: const TextStyle(fontSize: 12.5, color: EvaColors.danger),
+      ),
+    );
+  }
+}
+
+class _OpcaoCurta extends StatelessWidget {
+  final String texto;
+  final bool ativo;
+  final VoidCallback onTap;
+
+  const _OpcaoCurta({
+    required this.texto,
+    required this.ativo,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: ativo,
+      child: Material(
+        color: ativo ? EvaColors.primary : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: ativo ? EvaColors.primary : EvaColors.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            height: 46,
+            child: Center(
+              child: Text(
+                texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: ativo ? Colors.white : EvaColors.text,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpcaoSituacao extends StatelessWidget {
+  final String texto;
+  final bool ativo;
+  final VoidCallback onTap;
+
+  const _OpcaoSituacao({
+    required this.texto,
+    required this.ativo,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // "Assistida localizada - situação normal" → título + detalhe
+    final partes = texto.split(' - ');
+    final titulo = partes.first;
+    final detalhe = partes.length > 1 ? partes.sublist(1).join(' - ') : null;
+
+    return Semantics(
+      button: true,
+      selected: ativo,
+      child: Material(
+        color: ativo ? EvaColors.primarySoft : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: ativo ? EvaColors.primary : EvaColors.border,
+            width: ativo ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  ativo
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: ativo ? EvaColors.primary : EvaColors.textMuted,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titulo,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: EvaColors.text,
+                        ),
+                      ),
+                      if (detalhe != null)
+                        Text(
+                          detalhe[0].toUpperCase() + detalhe.substring(1),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: EvaColors.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -47,34 +47,35 @@ class AppTheme {
   static const double radius = 14;
 
   static ThemeData light() {
-    final cs = ColorScheme.fromSeed(
-      seedColor: EvaColors.primary,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: EvaColors.primary,
-      onPrimary: Colors.white,
-      primaryContainer: EvaColors.primarySoft,
-      onPrimaryContainer: EvaColors.primary,
-      secondary: EvaColors.primary,
-      onSecondary: Colors.white,
-      secondaryContainer: EvaColors.primarySoft,
-      onSecondaryContainer: EvaColors.primary,
-      surface: EvaColors.background,
-      onSurface: EvaColors.text,
-      onSurfaceVariant: EvaColors.textMuted,
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: EvaColors.surface,
-      surfaceContainer: EvaColors.surface,
-      surfaceContainerHigh: EvaColors.surface,
-      surfaceContainerHighest: EvaColors.surface,
-      outline: EvaColors.border,
-      outlineVariant: EvaColors.border,
-      error: EvaColors.danger,
-      onError: Colors.white,
-      errorContainer: EvaColors.dangerSoft,
-      onErrorContainer: EvaColors.dangerText,
-      surfaceTint: Colors.transparent,
-    );
+    final cs =
+        ColorScheme.fromSeed(
+          seedColor: EvaColors.primary,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: EvaColors.primary,
+          onPrimary: Colors.white,
+          primaryContainer: EvaColors.primarySoft,
+          onPrimaryContainer: EvaColors.primary,
+          secondary: EvaColors.primary,
+          onSecondary: Colors.white,
+          secondaryContainer: EvaColors.primarySoft,
+          onSecondaryContainer: EvaColors.primary,
+          surface: EvaColors.background,
+          onSurface: EvaColors.text,
+          onSurfaceVariant: EvaColors.textMuted,
+          surfaceContainerLowest: Colors.white,
+          surfaceContainerLow: EvaColors.surface,
+          surfaceContainer: EvaColors.surface,
+          surfaceContainerHigh: EvaColors.surface,
+          surfaceContainerHighest: EvaColors.surface,
+          outline: EvaColors.border,
+          outlineVariant: EvaColors.border,
+          error: EvaColors.danger,
+          onError: Colors.white,
+          errorContainer: EvaColors.dangerSoft,
+          onErrorContainer: EvaColors.dangerText,
+          surfaceTint: Colors.transparent,
+        );
 
     final base = ThemeData(
       useMaterial3: true,
@@ -85,14 +86,17 @@ class AppTheme {
       visualDensity: VisualDensity.standard,
     );
 
-    TextStyle? heading(TextStyle? s, {double? size, FontWeight w = FontWeight.w800}) =>
-        s?.copyWith(
-          fontFamily: fontHeading,
-          fontWeight: w,
-          fontSize: size,
-          letterSpacing: -0.3,
-          color: EvaColors.text,
-        );
+    TextStyle? heading(
+      TextStyle? s, {
+      double? size,
+      FontWeight w = FontWeight.w800,
+    }) => s?.copyWith(
+      fontFamily: fontHeading,
+      fontWeight: w,
+      fontSize: size,
+      letterSpacing: -0.3,
+      color: EvaColors.text,
+    );
 
     final t = base.textTheme.apply(
       bodyColor: EvaColors.text,
@@ -114,7 +118,8 @@ class AppTheme {
     final rounded = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
     );
-    OutlineInputBorder inputBorder(Color c, [double w = 1]) => OutlineInputBorder(
+    OutlineInputBorder inputBorder(Color c, [double w = 1]) =>
+        OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: c, width: w),
         );
@@ -169,10 +174,18 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: EvaColors.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        labelStyle: const TextStyle(fontFamily: fontBody, color: EvaColors.textMuted),
-        hintStyle: const TextStyle(fontFamily: fontBody, color: EvaColors.textMuted),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        labelStyle: const TextStyle(
+          fontFamily: fontBody,
+          color: EvaColors.textMuted,
+        ),
+        hintStyle: const TextStyle(
+          fontFamily: fontBody,
+          color: EvaColors.textMuted,
+        ),
         border: inputBorder(EvaColors.border),
         enabledBorder: inputBorder(EvaColors.border),
         focusedBorder: inputBorder(EvaColors.primary, 1.6),
@@ -245,7 +258,10 @@ class AppTheme {
           color: EvaColors.text,
           fontWeight: FontWeight.w600,
         ),
-        secondaryLabelStyle: const TextStyle(fontFamily: fontBody, color: EvaColors.primary),
+        secondaryLabelStyle: const TextStyle(
+          fontFamily: fontBody,
+          color: EvaColors.primary,
+        ),
         checkmarkColor: EvaColors.primary,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
@@ -283,8 +299,9 @@ class AppTheme {
           (s) => TextStyle(
             fontFamily: fontBody,
             fontSize: 12,
-            fontWeight:
-                s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: s.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
             color: s.contains(WidgetState.selected)
                 ? EvaColors.primary
                 : EvaColors.textMuted,
@@ -330,12 +347,16 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: EvaColors.text,
-        contentTextStyle: const TextStyle(fontFamily: fontBody, color: Colors.white),
+        contentTextStyle: const TextStyle(
+          fontFamily: fontBody,
+          color: Colors.white,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
 
-      progressIndicatorTheme:
-          const ProgressIndicatorThemeData(color: EvaColors.primary),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: EvaColors.primary,
+      ),
 
       tabBarTheme: const TabBarThemeData(
         labelColor: Colors.white,

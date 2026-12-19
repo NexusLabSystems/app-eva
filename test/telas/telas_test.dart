@@ -14,7 +14,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:patrulha_maria_da_penha/app_theme.dart';
 import 'package:patrulha_maria_da_penha/models/app_user_profile.dart';
+import 'package:patrulha_maria_da_penha/models/assistida.dart';
+import 'package:patrulha_maria_da_penha/pages/assistida_detail_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_agenda_page.dart';
+import 'package:patrulha_maria_da_penha/pages/visita_form_page.dart';
 import 'package:patrulha_maria_da_penha/pages/main_shell_page.dart';
 import 'package:patrulha_maria_da_penha/pages/session_scope.dart';
 import 'package:patrulha_maria_da_penha/services/app_firestore.dart';
@@ -24,7 +27,8 @@ import 'dados_exemplo.dart';
 final _saida = Platform.environment['EVA_TELAS_DIR'];
 
 Future<void> _carregarFontes() async {
-  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
+  final flutterRoot =
+      Platform.environment['FLUTTER_ROOT'] ??
       File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.path;
   Future<void> fam(String nome, List<String> arquivos) async {
     final loader = FontLoader(nome);
@@ -74,7 +78,9 @@ Future<void> mostrar(WidgetTester tester, Widget w) async {
   tester.view.viewPadding = const FakeViewPadding(top: 24 * 2);
   await tester.pumpWidget(RepaintBoundary(key: _chave, child: w));
   for (var i = 0; i < 6; i++) {
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 30)));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 30)),
+    );
     await tester.pump(const Duration(milliseconds: 300));
   }
 }
@@ -83,7 +89,8 @@ Future<void> salvar(WidgetTester tester, String nome) async {
   final dir = _saida;
   if (dir == null) return;
   await tester.runAsync(() async {
-    final rb = _chave.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final rb =
+        _chave.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final img = await rb.toImage(pixelRatio: 2);
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
     File('$dir/$nome.png').writeAsBytesSync(bytes!.buffer.asUint8List());
@@ -127,6 +134,41 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     await salvar(tester, 'agenda');
+  });
+
+  Future<Assistida> assistida(WidgetTester tester, String id) async {
+    final snap = await tester.runAsync(
+      () => db.collection('assistidas').doc(id).get(),
+    );
+    return Assistida.fromMap(id, snap!.data()!);
+  }
+
+  testWidgets('Nova visita', (tester) async {
+    final a = await assistida(tester, 'a3');
+    await mostrar(tester, app(VisitaFormPage(assistida: a)));
+    await salvar(tester, 'visita');
+    await tester.tap(find.text('Bravo'));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Autor presente').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await salvar(tester, 'visita2');
+  });
+
+  testWidgets('Ficha da assistida', (tester) async {
+    final a = await assistida(tester, 'a3');
+    await mostrar(tester, app(AssistidaDetailPage(assistida: a)));
+    await salvar(tester, 'assistida');
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await salvar(tester, 'assistida2');
   });
 
   testWidgets('Mais', (tester) async {
