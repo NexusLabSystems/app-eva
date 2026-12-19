@@ -18,6 +18,15 @@ class UserProfileService {
     });
   }
 
+  /// Grava no perfil o número do build do app instalado (ex.: 2 para
+  /// 1.0.1+2). As regras do Firestore podem usar esse campo para recusar
+  /// leituras de versões antigas, que consomem muitas leituras.
+  Future<void> marcarVersaoApp(String uid, int build) async {
+    await _doc(
+      uid,
+    ).update({'versaoApp': build, 'versaoAppEm': FieldValue.serverTimestamp()});
+  }
+
   Future<void> ensureProfile(User user) async {
     final ref = _doc(user.uid);
     final snap = await ref.get();

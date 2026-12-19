@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -40,10 +41,7 @@ class _ProfileGate extends StatefulWidget {
   final User user;
   final UserProfileService profiles;
 
-  const _ProfileGate({
-    required this.user,
-    required this.profiles,
-  });
+  const _ProfileGate({required this.user, required this.profiles});
 
   @override
   State<_ProfileGate> createState() => _ProfileGateState();
@@ -52,11 +50,31 @@ class _ProfileGate extends StatefulWidget {
 class _ProfileGateState extends State<_ProfileGate> {
   bool _ensuring = false;
   bool _fcmRegistered = false; // ← NOVO: garante que salva token apenas 1x
+  int? _buildInstalado;
+  bool _registrandoVersao = false;
+  bool _falhaVersao = false;
+
+  // Criado uma vez: no build() abriria um listener novo a cada setState.
+  late final Stream<AppUserProfile?> _perfilStream = widget.profiles
+      .watchProfile(widget.user.uid);
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform()
+        .then((info) {
+          if (!mounted) return;
+          setState(() => _buildInstalado = int.tryParse(info.buildNumber) ?? 0);
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _buildInstalado = 0);
+        });
+  }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<AppUserProfile?>(
-      stream: widget.profiles.watchProfile(widget.user.uid),
+      stream: _perfilStream,
       builder: (context, snap) {
         if (snap.hasError) {
           return Scaffold(
@@ -85,13 +103,13 @@ class _ProfileGateState extends State<_ProfileGate> {
 
         final profile = snap.data!;
 
-        final nomeOk  = (profile.nomeGuerra   ?? '').trim().isNotEmpty;
-        final ordemOk = (profile.numeroOrdem  ?? '').trim().isNotEmpty;
+        final nomeOk = (profile.nomeGuerra ?? '').trim().isNotEmpty;
+        final ordemOk = (profile.numeroOrdem ?? '').trim().isNotEmpty;
 
         if (!nomeOk || !ordemOk) {
           return CompleteProfilePage(
-            nomeGuerraInicial:   profile.nomeGuerra,
-            numeroOrdemInicial:  profile.numeroOrdem,
+            nomeGuerraInicial: profile.nomeGuerra,
+            numeroOrdemInicial: profile.numeroOrdem,
           );
         }
 
@@ -103,10 +121,34 @@ class _ProfileGateState extends State<_ProfileGate> {
           Future.microtask(() => FCMService.instance.saveTokenForCurrentUser());
         }
 
-        return SessionScope(
-          profile: profile,
-          child: const HomeDashboardPage(),
-        );
+        // ── Registra a versão do app no perfil antes de abrir o painel ─────
+        // As regras do Firestore recusam leituras de quem não está com a
+        // versão mínima registrada; por isso o painel só abre depois.
+        final build = _buildInstalado;
+        if (build == null) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (profile.versaoApp != build && !_falhaVersao) {
+          if (!_registrandoVersao) {
+            _registrandoVersao = true;
+            Future.microtask(() async {
+              try {
+                await widget.profiles
+                    .marcarVersaoApp(widget.user.uid, build)
+                    .timeout(const Duration(seconds: 10));
+              } catch (_) {
+                if (mounted) setState(() => _falhaVersao = true);
+              }
+            });
+          }
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        return SessionScope(profile: profile, child: const HomeDashboardPage());
       },
     );
   }
