@@ -2,6 +2,7 @@ import '../app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/eva_widgets.dart';
 import '../models/agenda_planejada.dart';
 import '../models/assistida.dart';
 import '../models/visita.dart';
@@ -64,8 +65,13 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
 
   String _chaveAtual() {
     String two(int x) => x.toString().padLeft(2, '0');
-    final d = DateTime(_dataSelecionada.year, _dataSelecionada.month, _dataSelecionada.day);
-    final dataDia = '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
+    final d = DateTime(
+      _dataSelecionada.year,
+      _dataSelecionada.month,
+      _dataSelecionada.day,
+    );
+    final dataDia =
+        '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
     return '$dataDia|$_guarnicaoSelecionada';
   }
 
@@ -118,7 +124,10 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remover', style: TextStyle(color: EvaColors.danger)),
+            child: const Text(
+              'Remover',
+              style: TextStyle(color: EvaColors.danger),
+            ),
           ),
         ],
       ),
@@ -153,19 +162,23 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
 
       _assistidasCarregando.add(idA);
 
-      _assistidaService.buscarPorId(idA).then((assistida) {
-        if (!mounted) return;
-        setState(() {
-          _assistidaCache[idA] = assistida; // pode ser null (não encontrada)
-          _assistidasCarregando.remove(idA);
-        });
-      }).catchError((_) {
-        if (!mounted) return;
-        setState(() {
-          _assistidaCache[idA] = null;
-          _assistidasCarregando.remove(idA);
-        });
-      });
+      _assistidaService
+          .buscarPorId(idA)
+          .then((assistida) {
+            if (!mounted) return;
+            setState(() {
+              _assistidaCache[idA] =
+                  assistida; // pode ser null (não encontrada)
+              _assistidasCarregando.remove(idA);
+            });
+          })
+          .catchError((_) {
+            if (!mounted) return;
+            setState(() {
+              _assistidaCache[idA] = null;
+              _assistidasCarregando.remove(idA);
+            });
+          });
     }
   }
 
@@ -202,12 +215,6 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     }
   }
 
-  Color _riscoBgColor(BuildContext context, String? grauRisco) {
-    final base = _riscoBaseColor(grauRisco).withOpacity(0.14);
-    final surface = Theme.of(context).colorScheme.surface;
-    return Color.alphaBlend(base, surface);
-  }
-
   bool _matchBusca(Assistida? a) {
     final q = _busca.trim().toLowerCase();
     if (q.isEmpty) return true;
@@ -225,52 +232,32 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
   }
 
   // ==========================
-  // Chips / UI helpers
+  // Selos / UI helpers
   // ==========================
   Widget _chipRisco(BuildContext context, String? risco) {
-    final r = (risco ?? '').trim();
-    if (r.isEmpty) return const SizedBox.shrink();
-
-    return Chip(
-      label: Text('Risco: $r'),
-      visualDensity: VisualDensity.compact,
-      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-    );
+    if ((risco ?? '').trim().isEmpty) return const SizedBox.shrink();
+    return EvaBadge.risco(risco);
   }
 
   Widget _chipMpu(BuildContext context, DateTime? validade) {
-    final alerta = _mpuAlerta(validade);
-    if (alerta == _MpuAlerta.nenhuma) return const SizedBox.shrink();
-
-    String texto;
-    Color cor;
-    switch (alerta) {
-      case _MpuAlerta.vencida:
-        texto = 'MPU vencida';
-        cor = EvaColors.danger;
-        break;
-      case _MpuAlerta.venceHoje:
-        texto = 'MPU vence hoje';
-        cor = Colors.deepOrange;
-        break;
-      case _MpuAlerta.venceEm7Dias:
-        texto = 'MPU vence ≤ 7 dias';
-        cor = EvaColors.warning;
-        break;
-      default:
-        texto = '';
-        cor = EvaColors.textMuted;
-    }
-
-    final bg = Color.alphaBlend(cor.withOpacity(0.16), Theme.of(context).colorScheme.surface);
-
-    return Chip(
-      label: Text(texto),
-      visualDensity: VisualDensity.compact,
-      backgroundColor: bg,
-      side: BorderSide(color: cor.withOpacity(0.7)),
-      avatar: Icon(Icons.warning_amber_rounded, color: cor, size: 18),
-    );
+    return switch (_mpuAlerta(validade)) {
+      _MpuAlerta.vencida => const EvaBadge(
+        'MPU vencida',
+        tom: EvaTom.perigo,
+        icone: Icons.warning_amber_rounded,
+      ),
+      _MpuAlerta.venceHoje => const EvaBadge(
+        'MPU vence hoje',
+        tom: EvaTom.perigo,
+        icone: Icons.today,
+      ),
+      _MpuAlerta.venceEm7Dias => const EvaBadge(
+        'MPU vence em ≤ 7 dias',
+        tom: EvaTom.alerta,
+        icone: Icons.schedule,
+      ),
+      _MpuAlerta.nenhuma => const SizedBox.shrink(),
+    };
   }
 
   Widget _chipExecucao(
@@ -279,65 +266,55 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     required bool descumprimentoHoje,
     DateTime? ultimaVisitaHoje,
   }) {
+    final hora = ultimaVisitaHoje == null
+        ? ''
+        : ' ${_formatarHora(ultimaVisitaHoje)}';
     if (descumprimentoHoje) {
-      final cor = EvaColors.danger;
-      final bg = Color.alphaBlend(cor.withOpacity(0.14), Theme.of(context).colorScheme.surface);
-      return Chip(
-        label: Text(ultimaVisitaHoje == null
-            ? 'DESCUMPRIMENTO'
-            : 'DESCUMPRIMENTO • ${_formatarHora(ultimaVisitaHoje)}'),
-        visualDensity: VisualDensity.compact,
-        backgroundColor: bg,
-        side: BorderSide(color: cor.withOpacity(0.7)),
-        avatar: Icon(Icons.report, color: cor, size: 18),
+      return EvaBadge(
+        'Descumprimento$hora',
+        tom: EvaTom.perigo,
+        icone: Icons.warning_amber_rounded,
       );
     }
-
     if (cumpridoHoje) {
-      final cor = EvaColors.success;
-      final bg = Color.alphaBlend(cor.withOpacity(0.14), Theme.of(context).colorScheme.surface);
-      return Chip(
-        label: Text(ultimaVisitaHoje == null
-            ? 'CUMPRIDO HOJE'
-            : 'CUMPRIDO • ${_formatarHora(ultimaVisitaHoje)}'),
-        visualDensity: VisualDensity.compact,
-        backgroundColor: bg,
-        side: BorderSide(color: cor.withOpacity(0.7)),
-        avatar: Icon(Icons.check_circle, color: cor, size: 18),
+      return EvaBadge(
+        'Cumprida$hora',
+        tom: EvaTom.sucesso,
+        icone: Icons.check_circle_outline,
       );
     }
-
-    return const Chip(
-      label: Text('PENDENTE'),
-      visualDensity: VisualDensity.compact,
-    );
+    return const EvaBadge('Pendente', tom: EvaTom.alerta);
   }
 
   Widget _bannerTopo(
     BuildContext context, {
     required IconData icon,
     required String texto,
-    required Color cor,
+    required bool grave,
   }) {
-    final bg = Color.alphaBlend(cor.withOpacity(0.10), Theme.of(context).colorScheme.surface);
-    final border = cor.withOpacity(0.65);
-
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: bg,
-        border: Border.all(color: border),
+        color: grave ? EvaColors.dangerSoft : EvaColors.warningSoft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Icon(icon, color: cor),
+          Icon(
+            icon,
+            size: 20,
+            color: grave ? EvaColors.danger : EvaColors.warning,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               texto,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: grave ? EvaColors.dangerText : EvaColors.warning,
+              ),
             ),
           ),
         ],
@@ -345,7 +322,137 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     );
   }
 
-  Future<void> _onReorder(List<AgendaPlanejada> pontosVisiveis, int oldIndex, int newIndex) async {
+  // Streams guardados por chave (data|guarnição): mudar busca ou filtro
+  // não refaz a consulta ao Firestore.
+  String? _chaveStreams;
+  late Stream<List<AgendaPlanejada>> _agendaStream;
+  late Stream<List<Visita>> _visitasStream;
+
+  void _garantirStreams() {
+    final chave = _chaveAtual();
+    if (_chaveStreams == chave) return;
+    _chaveStreams = chave;
+    _agendaStream = _agendaService.listarPorDataGuarnicao(
+      _dataSelecionada,
+      _guarnicaoSelecionada,
+    );
+    _visitasStream = _visitaService.listarPorDiaGuarnicao(
+      _dataSelecionada,
+      _guarnicaoSelecionada,
+    );
+  }
+
+  void _mudarDia(int delta) {
+    setState(() {
+      _dataSelecionada = _dateOnly(_dataSelecionada.add(Duration(days: delta)));
+      _overridePontos = null;
+      _overrideChave = null;
+    });
+  }
+
+  String _tituloData() {
+    final hoje = _dateOnly(DateTime.now());
+    final d = _dateOnly(_dataSelecionada);
+    final dias = d.difference(hoje).inDays;
+    final base = _formatarData(d);
+    if (dias == 0) return 'Hoje, $base';
+    if (dias == 1) return 'Amanhã, $base';
+    if (dias == -1) return 'Ontem, $base';
+    return base;
+  }
+
+  Future<void> _abrirFiltros() async {
+    String? riscoTemp = _filtroRisco;
+    bool inativasTemp = _mostrarInativas;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const EvaSectionTitle('Filtros'),
+                const SizedBox(height: 14),
+                const Text(
+                  'Grau de risco',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: EvaColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (rotulo, valor) in [
+                      ('Todos', null),
+                      ('Alto', 'Alto'),
+                      ('Médio', 'Médio'),
+                      ('Baixo', 'Baixo'),
+                    ])
+                      ChoiceChip(
+                        label: Text(rotulo),
+                        showCheckmark: false,
+                        selected: _norm(riscoTemp) == _norm(valor),
+                        onSelected: (_) => setModal(() => riscoTemp = valor),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mostrar assistidas inativas'),
+                  value: inativasTemp,
+                  onChanged: (v) => setModal(() => inativasTemp = v),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setModal(() {
+                          riscoTemp = null;
+                          inativasTemp = false;
+                        }),
+                        child: const Text('Limpar'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          setState(() {
+                            _filtroRisco = riscoTemp;
+                            _mostrarInativas = inativasTemp;
+                          });
+                        },
+                        child: const Text('Aplicar'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool get _temFiltro => _filtroRisco != null || _mostrarInativas;
+
+  Future<void> _onReorder(
+    List<AgendaPlanejada> pontosVisiveis,
+    int oldIndex,
+    int newIndex,
+  ) async {
     if (_salvandoOrdem) return;
 
     final chave = _chaveAtual();
@@ -388,14 +495,17 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
         ? 'DESCUMPRIMENTO'
         : (cumprido ? 'CUMPRIDO' : 'PENDENTE');
 
-    final hora = ultimaVisita != null ? ' (${_formatarHora(ultimaVisita)})' : '';
+    final hora = ultimaVisita != null
+        ? ' (${_formatarHora(ultimaVisita)})'
+        : '';
 
     final parts = <String>[
       '$ordem) [$status$hora] $nome',
       if (bairro.isNotEmpty) 'Bairro: $bairro',
       if (risco.isNotEmpty) 'Risco: $risco',
       if (proc.isNotEmpty) 'Proc: $proc',
-      if ((p.observacoes ?? '').trim().isNotEmpty) 'Obs: ${p.observacoes!.trim()}',
+      if ((p.observacoes ?? '').trim().isNotEmpty)
+        'Obs: ${p.observacoes!.trim()}',
     ];
 
     return parts.join(' • ');
@@ -423,8 +533,12 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
       }
     }
 
-    final cumpridasNaRota = pontos.where((p) => cumpridas.contains(p.idAssistida)).length;
-    final descNaRota = pontos.where((p) => descumprimentos.contains(p.idAssistida)).length;
+    final cumpridasNaRota = pontos
+        .where((p) => cumpridas.contains(p.idAssistida))
+        .length;
+    final descNaRota = pontos
+        .where((p) => descumprimentos.contains(p.idAssistida))
+        .length;
     final pendentes = total - cumpridasNaRota;
 
     int mpuVencida = 0;
@@ -445,11 +559,15 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     sb.writeln('Guarnição: $guarnicao');
     sb.writeln('');
     sb.writeln('Síntese:');
-    sb.writeln('- Pontos planejados: $total (ativas: $ativasNaRota | inativas: $inativasNaRota)');
+    sb.writeln(
+      '- Pontos planejados: $total (ativas: $ativasNaRota | inativas: $inativasNaRota)',
+    );
     sb.writeln('- Cumpridos hoje: $cumpridasNaRota');
     sb.writeln('- Pendentes: $pendentes');
     sb.writeln('- Descumprimentos (hoje): $descNaRota');
-    sb.writeln('- Alertas MPU: vencida=$mpuVencida | vence hoje=$mpuHoje | vence ≤7 dias=$mpu7');
+    sb.writeln(
+      '- Alertas MPU: vencida=$mpuVencida | vence hoje=$mpuHoje | vence ≤7 dias=$mpu7',
+    );
     sb.writeln('');
     sb.writeln('Detalhamento da rota:');
 
@@ -461,8 +579,16 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
       final desc = descumprimentos.contains(p.idAssistida);
       final ultima = ultimaVisitaPorAssistida[p.idAssistida];
 
-      sb.writeln(_linhaAssistidaResumo(i + 1, a, p,
-          cumprido: cumprido, descumprimento: desc, ultimaVisita: ultima));
+      sb.writeln(
+        _linhaAssistidaResumo(
+          i + 1,
+          a,
+          p,
+          cumprido: cumprido,
+          descumprimento: desc,
+          ultimaVisita: ultima,
+        ),
+      );
     }
 
     return sb.toString().trim();
@@ -472,11 +598,17 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     await Clipboard.setData(ClipboardData(text: texto));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Resumo copiado para a área de transferência.')),
+      const SnackBar(
+        content: Text('Resumo copiado para a área de transferência.'),
+      ),
     );
   }
 
-  Future<void> _abrirVisita(Assistida assistida, {required bool jaCumpridoHoje, required bool inativa}) async {
+  Future<void> _abrirVisita(
+    Assistida assistida, {
+    required bool jaCumpridoHoje,
+    required bool inativa,
+  }) async {
     if (jaCumpridoHoje) {
       final confirma = await showDialog<bool>(
         context: context,
@@ -528,148 +660,154 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     if (!mounted) return;
 
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VisitaFormPage(assistida: assistida),
-      ),
+      MaterialPageRoute(builder: (_) => VisitaFormPage(assistida: assistida)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final chave = _chaveAtual();
+    _garantirStreams();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Planejamento futuro'),
+        title: const Text('Planejar escala'),
+        actions: [
+          IconButton(
+            tooltip: 'Escolher data',
+            onPressed: _selecionarData,
+            icon: const Icon(Icons.calendar_month_outlined),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _abrirFormNovoPonto,
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_location_alt_outlined),
         label: const Text('Adicionar ponto'),
       ),
       body: Column(
         children: [
-          // Data + Guarnição
+          // Data com setas + guarnições
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Dia anterior',
+                  onPressed: () => _mudarDia(-1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: _selecionarData,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        _tituloData(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontHeading,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: EvaColors.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Próximo dia',
+                  onPressed: () => _mudarDia(1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Row(
+              children: [
+                for (final g in _guarnicoes)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(g.replaceFirst('PMP ', '')),
+                      showCheckmark: false,
+                      selected: g == _guarnicaoSelecionada,
+                      onSelected: (_) => setState(() {
+                        _guarnicaoSelecionada = g;
+                        _overridePontos = null;
+                        _overrideChave = null;
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // Busca + filtros
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _selecionarData,
-                    icon: const Icon(Icons.calendar_today),
-                    label: Text('Data: ${_formatarData(_dataSelecionada)}'),
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar nome, bairro ou processo',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _busca = v),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _guarnicaoSelecionada,
-                    decoration: const InputDecoration(
-                      labelText: 'Guarnição',
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                Badge(
+                  isLabelVisible: _temFiltro,
+                  smallSize: 10,
+                  backgroundColor: EvaColors.danger,
+                  child: IconButton.outlined(
+                    tooltip: 'Filtros',
+                    onPressed: _abrirFiltros,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      side: const BorderSide(color: EvaColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    items: _guarnicoes
-                        .map((g) => DropdownMenuItem<String>(value: g, child: Text(g)))
-                        .toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() {
-                        _guarnicaoSelecionada = value;
-                        _overridePontos = null;
-                        _overrideChave = null;
-                      });
-                    },
+                    icon: const Icon(Icons.tune),
                   ),
                 ),
               ],
             ),
           ),
 
-          // Busca
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-            child: TextField(
-              decoration: const InputDecoration(
-                labelText: 'Buscar por nome, bairro ou nº do processo',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (v) => setState(() => _busca = v),
-            ),
-          ),
-
-          // Filtros de risco
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('Todos'),
-                  selected: _filtroRisco == null,
-                  onSelected: (_) => setState(() => _filtroRisco = null),
-                ),
-                ChoiceChip(
-                  label: const Text('Baixo'),
-                  selected: _norm(_filtroRisco) == 'baixo',
-                  onSelected: (_) => setState(() => _filtroRisco = 'Baixo'),
-                ),
-                ChoiceChip(
-                  label: const Text('Médio'),
-                  selected: _norm(_filtroRisco) == 'medio',
-                  onSelected: (_) => setState(() => _filtroRisco = 'Médio'),
-                ),
-                ChoiceChip(
-                  label: const Text('Alto'),
-                  selected: _norm(_filtroRisco) == 'alto',
-                  onSelected: (_) => setState(() => _filtroRisco = 'Alto'),
-                ),
-              ],
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Mostrar assistidas inativas'),
-              value: _mostrarInativas,
-              onChanged: (v) => setState(() => _mostrarInativas = v),
-            ),
-          ),
-
-          const Divider(height: 1),
-
           Expanded(
             child: StreamBuilder<List<AgendaPlanejada>>(
-              stream: _agendaService.listarPorDataGuarnicao(
-                _dataSelecionada,
-                _guarnicaoSelecionada,
-              ),
+              stream: _agendaStream,
               builder: (context, agendaSnapshot) {
-                if (agendaSnapshot.connectionState == ConnectionState.waiting) {
+                if (agendaSnapshot.hasError) {
+                  return EvaEmptyState(
+                    icone: Icons.error_outline,
+                    titulo: 'Erro ao carregar a agenda',
+                    texto: '${agendaSnapshot.error}',
+                  );
+                }
+                if (!agendaSnapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                if (agendaSnapshot.hasError) {
-                  return Center(child: Text('Erro ao carregar agenda: ${agendaSnapshot.error}'));
-                }
 
-                final pontosDb = (agendaSnapshot.data ?? []).toList();
+                final pontosDb = agendaSnapshot.data!.toList();
 
                 if (pontosDb.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        'Nenhum ponto planejado para\n'
-                        '$_guarnicaoSelecionada na data ${_formatarData(_dataSelecionada)}.\n\n'
-                        'Use o botão "Adicionar ponto" para montar a agenda.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+                  return EvaEmptyState(
+                    icone: Icons.edit_calendar_outlined,
+                    titulo: 'Nada planejado ainda',
+                    texto:
+                        '$_guarnicaoSelecionada · ${_formatarData(_dataSelecionada)}\n'
+                        'Toque em "Adicionar ponto" para montar a rota.',
                   );
                 }
 
@@ -683,9 +821,12 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
 
                 // limpa override se DB já refletiu
                 if (_overridePontos != null && _overrideChave == chave) {
-                  final sameOrder = pontosDb.length == _overridePontos!.length &&
-                      List.generate(pontosDb.length, (i) => pontosDb[i].id == _overridePontos![i].id)
-                          .every((v) => v == true);
+                  final sameOrder =
+                      pontosDb.length == _overridePontos!.length &&
+                      List.generate(
+                        pontosDb.length,
+                        (i) => pontosDb[i].id == _overridePontos![i].id,
+                      ).every((v) => v == true);
 
                   if (sameOrder) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -699,10 +840,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
                 }
 
                 return StreamBuilder<List<Visita>>(
-                  stream: _visitaService.listarPorDiaGuarnicao(
-                    _dataSelecionada,
-                    _guarnicaoSelecionada,
-                  ),
+                  stream: _visitasStream,
                   builder: (context, visitaSnapshot) {
                     final visitas = visitaSnapshot.data ?? [];
 
@@ -725,10 +863,14 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
                     final filtrados = <AgendaPlanejada>[];
                     for (final p in pontosVisiveis) {
                       final a = _assistidaCache[p.idAssistida];
-                      final aindaCarregando = _assistidasCarregando.contains(p.idAssistida);
+                      final aindaCarregando = _assistidasCarregando.contains(
+                        p.idAssistida,
+                      );
 
                       if (a == null && aindaCarregando) {
-                        if (_busca.trim().isEmpty && _filtroRisco == null && !_mostrarInativas) {
+                        if (_busca.trim().isEmpty &&
+                            _filtroRisco == null &&
+                            !_mostrarInativas) {
                           filtrados.add(p);
                           continue;
                         }
@@ -764,283 +906,468 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
 
                     // execução (na lista filtrada)
                     final total = filtrados.length;
-                    final cumpridos = filtrados.where((p) => assistidasCumpridas.contains(p.idAssistida)).length;
-                    final desc = filtrados.where((p) => assistidasComDesc.contains(p.idAssistida)).length;
+                    final cumpridos = filtrados
+                        .where(
+                          (p) => assistidasCumpridas.contains(p.idAssistida),
+                        )
+                        .length;
+                    final desc = filtrados
+                        .where((p) => assistidasComDesc.contains(p.idAssistida))
+                        .length;
                     final pendentes = total - cumpridos;
 
-                    final bool tudoCarregado = filtrados.every((p) =>
-                        _assistidaCache.containsKey(p.idAssistida) &&
-                        !_assistidasCarregando.contains(p.idAssistida));
+                    final bool tudoCarregado = filtrados.every(
+                      (p) =>
+                          _assistidaCache.containsKey(p.idAssistida) &&
+                          !_assistidasCarregando.contains(p.idAssistida),
+                    );
 
-                    return Column(
-                      children: [
-                        if (_salvandoOrdem) const LinearProgressIndicator(minHeight: 2),
+                    void copiar() {
+                      final texto = _gerarResumoDoDia(
+                        data: _dataSelecionada,
+                        guarnicao: _guarnicaoSelecionada,
+                        pontos: filtrados,
+                        cumpridas: assistidasCumpridas,
+                        descumprimentos: assistidasComDesc,
+                        ultimaVisitaPorAssistida: ultimaVisita,
+                      );
+                      _copiarResumo(texto);
+                    }
 
-                        if (vencidas > 0)
-                          _bannerTopo(
-                            context,
-                            icon: Icons.error_outline,
-                            texto: 'Atenção: $vencidas assistida(s) com MPU vencida na lista atual.',
-                            cor: EvaColors.danger,
-                          ),
-                        if (venceHoje > 0)
-                          _bannerTopo(
-                            context,
-                            icon: Icons.today,
-                            texto: 'Alerta: $venceHoje assistida(s) com MPU vencendo hoje na lista atual.',
-                            cor: Colors.deepOrange,
-                          ),
-                        if (vence7 > 0)
-                          _bannerTopo(
-                            context,
-                            icon: Icons.schedule,
-                            texto: 'Aviso: $vence7 assistida(s) com MPU vencendo em até 7 dias na lista atual.',
-                            cor: EvaColors.warning,
-                          ),
-
-                        // Header operacional
-                        Container(
-                          margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    final cabecalho = <Widget>[
+                      if (_salvandoOrdem)
+                        const LinearProgressIndicator(minHeight: 2),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _Numero(
+                                valor: total,
+                                rotulo: 'Na rota',
+                                fundo: EvaColors.primarySoft,
+                                cor: EvaColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _Numero(
+                                valor: pendentes,
+                                rotulo: 'Pendentes',
+                                fundo: EvaColors.warningSoft,
+                                cor: EvaColors.warning,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _Numero(
+                                valor: cumpridos - desc,
+                                rotulo: 'Cumpridas',
+                                fundo: EvaColors.successSoft,
+                                cor: EvaColors.success,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _Numero(
+                                valor: desc,
+                                rotulo: 'Descumpr.',
+                                fundo: EvaColors.dangerSoft,
+                                cor: EvaColors.danger,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (vencidas > 0)
+                        _bannerTopo(
+                          context,
+                          icon: Icons.error_outline,
+                          texto: '$vencidas com medida protetiva vencida',
+                          grave: true,
+                        ),
+                      if (venceHoje > 0)
+                        _bannerTopo(
+                          context,
+                          icon: Icons.today,
+                          texto: '$venceHoje com medida vencendo hoje',
+                          grave: true,
+                        ),
+                      if (vence7 > 0)
+                        _bannerTopo(
+                          context,
+                          icon: Icons.schedule,
+                          texto: '$vence7 com medida vencendo em até 7 dias',
+                          grave: false,
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                        child: Row(
+                          children: [
+                            const Expanded(child: EvaSectionTitle('Rota')),
+                            TextButton.icon(
+                              onPressed: tudoCarregado ? copiar : null,
+                              icon: const Icon(
+                                Icons.copy_all_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                tudoCarregado ? 'Copiar resumo' : 'Carregando…',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (filtrados.length > 1)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+                          child: Row(
                             children: [
-                              Text(
-                                'Execução do dia – $_guarnicaoSelecionada (${_formatarData(_dataSelecionada)})',
-                                style: const TextStyle(fontWeight: FontWeight.w800),
+                              Icon(
+                                Icons.drag_indicator,
+                                size: 16,
+                                color: EvaColors.textMuted,
                               ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 10,
-                                runSpacing: 6,
-                                children: [
-                                  Chip(label: Text('Total: $total'), visualDensity: VisualDensity.compact),
-                                  Chip(label: Text('Cumpridos: $cumpridos'), visualDensity: VisualDensity.compact),
-                                  Chip(label: Text('Pendentes: $pendentes'), visualDensity: VisualDensity.compact),
-                                  Chip(label: Text('Descumpr.: $desc'), visualDensity: VisualDensity.compact),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton.icon(
-                                  onPressed: tudoCarregado
-                                      ? () {
-                                          final texto = _gerarResumoDoDia(
-                                            data: _dataSelecionada,
-                                            guarnicao: _guarnicaoSelecionada,
-                                            pontos: filtrados, // resumo do que está na lista atual (com filtros)
-                                            cumpridas: assistidasCumpridas,
-                                            descumprimentos: assistidasComDesc,
-                                            ultimaVisitaPorAssistida: ultimaVisita,
-                                          );
-                                          _copiarResumo(texto);
-                                        }
-                                      : null,
-                                  icon: const Icon(Icons.summarize),
-                                  label: Text(
-                                    tudoCarregado
-                                        ? 'Gerar resumo do dia (copiar)'
-                                        : 'Carregando dados…',
+                              SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Segure e arraste para mudar a ordem.',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: EvaColors.textMuted,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
+                    ];
 
-                        Expanded(
-                          child: filtrados.isEmpty
-                              ? const Center(child: Text('Nenhum ponto encontrado com os filtros atuais.'))
-                              : ReorderableListView.builder(
-                                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                                  itemCount: filtrados.length,
-                                  onReorder: (oldIndex, newIndex) =>
-                                      _onReorder(filtrados, oldIndex, newIndex),
-                                  itemBuilder: (context, index) {
-                                    final p = filtrados[index];
-                                    final numero = index + 1;
+                    if (filtrados.isEmpty) {
+                      return ListView(
+                        children: [
+                          ...cabecalho,
+                          const EvaEmptyState(
+                            icone: Icons.filter_alt_off_outlined,
+                            titulo: 'Nenhum ponto com esses filtros',
+                          ),
+                        ],
+                      );
+                    }
 
-                                    final assistida = _assistidaCache[p.idAssistida];
-                                    final carregando = _assistidasCarregando.contains(p.idAssistida);
+                    return ReorderableListView.builder(
+                      header: Column(children: cabecalho),
+                      buildDefaultDragHandles: false,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                      itemCount: filtrados.length,
+                      onReorder: (oldIndex, newIndex) =>
+                          _onReorder(filtrados, oldIndex, newIndex),
+                      itemBuilder: (context, index) {
+                        final p = filtrados[index];
+                        final assistida = _assistidaCache[p.idAssistida];
+                        final carregando = _assistidasCarregando.contains(
+                          p.idAssistida,
+                        );
+                        final cumpridoHoje = assistidasCumpridas.contains(
+                          p.idAssistida,
+                        );
+                        final descHoje = assistidasComDesc.contains(
+                          p.idAssistida,
+                        );
+                        final inativa = assistida?.ativa == false;
 
-                                    final nomeAssistida = carregando
-                                        ? 'Carregando assistida...'
-                                        : (assistida?.nomeCompleto ?? 'Assistida não encontrada');
-
-                                    final inativa = assistida?.ativa == false;
-
-                                    final cumpridoHoje = assistidasCumpridas.contains(p.idAssistida);
-                                    final descHoje = assistidasComDesc.contains(p.idAssistida);
-                                    final ultima = ultimaVisita[p.idAssistida];
-
-                                    final linhas = <String>[];
-                                    if ((assistida?.bairro ?? '').isNotEmpty || (assistida?.cidade ?? '').isNotEmpty) {
-                                      linhas.add([
-                                        if ((assistida?.bairro ?? '').isNotEmpty) 'Bairro: ${assistida!.bairro}',
-                                        if ((assistida?.cidade ?? '').isNotEmpty) 'Cidade: ${assistida!.cidade}',
-                                      ].join(' • '));
-                                    }
-                                    if ((assistida?.numeroProcesso ?? '').isNotEmpty) {
-                                      linhas.add('Processo: ${assistida!.numeroProcesso}');
-                                    }
-                                    if ((p.observacoes ?? '').isNotEmpty) {
-                                      linhas.add('Obs.: ${p.observacoes!}');
-                                    }
-
-                                    final subtitulo = linhas.isEmpty ? null : linhas.join('  |  ');
-
-                                    final corBase = inativa
-                                        ? Theme.of(context).colorScheme.outline
-                                        : _riscoBaseColor(assistida?.grauRisco);
-
-                                    final bg = inativa
-                                        ? Theme.of(context).colorScheme.surfaceVariant
-                                        : _riscoBgColor(context, assistida?.grauRisco);
-
-                                    return Card(
-                                      key: ValueKey(p.id ?? '${p.idAssistida}-$index'),
-                                      elevation: 0,
-                                      margin: const EdgeInsets.symmetric(vertical: 6),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: bg,
-                                          borderRadius: BorderRadius.circular(12),
-                                          border: Border(
-                                            left: BorderSide(color: corBase, width: 6),
-                                          ),
-                                        ),
-                                        child: ListTile(
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                          leading: CircleAvatar(child: Text(numero.toString())),
-                                          title: Text(
-                                            nomeAssistida,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: inativa
-                                                ? TextStyle(color: Theme.of(context).disabledColor)
-                                                : null,
-                                          ),
-                                          subtitle: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              if (subtitulo != null) ...[
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  subtitulo,
-                                                  maxLines: 3,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ],
-                                              const SizedBox(height: 8),
-                                              Wrap(
-                                                spacing: 8,
-                                                runSpacing: 6,
-                                                children: [
-                                                  if (!carregando)
-                                                    _chipExecucao(
-                                                      context,
-                                                      cumpridoHoje: cumpridoHoje,
-                                                      descumprimentoHoje: descHoje,
-                                                      ultimaVisitaHoje: ultima,
-                                                    ),
-                                                  if (!carregando) _chipRisco(context, assistida?.grauRisco),
-                                                  if (!carregando) _chipMpu(context, assistida?.dataValidadeMedida),
-                                                  if (inativa)
-                                                    const Chip(
-                                                      label: Text('INATIVA'),
-                                                      visualDensity: VisualDensity.compact,
-                                                    ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                          trailing: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              PopupMenuButton<String>(
-                                                tooltip: 'Ações',
-                                                onSelected: (value) async {
-                                                  if (assistida == null || carregando) return;
-
-                                                  if (value == 'detalhe') {
-                                                    Navigator.of(context).push(
-                                                      MaterialPageRoute(
-                                                        builder: (_) => AssistidaDetailPage(assistida: assistida),
-                                                      ),
-                                                    );
-                                                  }
-
-                                                  if (value == 'visita') {
-                                                    await _abrirVisita(
-                                                      assistida,
-                                                      jaCumpridoHoje: cumpridoHoje,
-                                                      inativa: inativa,
-                                                    );
-                                                  }
-
-                                                  if (value == 'remover') {
-                                                    await _confirmarExclusao(p);
-                                                  }
-                                                },
-                                                itemBuilder: (_) => [
-                                                  const PopupMenuItem(
-                                                    value: 'detalhe',
-                                                    child: ListTile(
-                                                      dense: true,
-                                                      leading: Icon(Icons.open_in_new),
-                                                      title: Text('Abrir assistida'),
-                                                    ),
-                                                  ),
-                                                  const PopupMenuItem(
-                                                    value: 'visita',
-                                                    child: ListTile(
-                                                      dense: true,
-                                                      leading: Icon(Icons.add_task),
-                                                      title: Text('Registrar visita'),
-                                                    ),
-                                                  ),
-                                                  const PopupMenuDivider(),
-                                                  const PopupMenuItem(
-                                                    value: 'remover',
-                                                    child: ListTile(
-                                                      dense: true,
-                                                      leading: Icon(Icons.delete, color: EvaColors.danger),
-                                                      title: Text('Remover ponto'),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              ReorderableDragStartListener(
-                                                index: index,
-                                                child: const Icon(Icons.drag_handle),
-                                              ),
-                                            ],
-                                          ),
-                                          onTap: (assistida == null || carregando)
-                                              ? null
-                                              : () {
-                                                  Navigator.of(context).push(
-                                                    MaterialPageRoute(
-                                                      builder: (_) => AssistidaDetailPage(assistida: assistida),
-                                                    ),
-                                                  );
-                                                },
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                        ),
-                      ],
+                        return Padding(
+                          key: ValueKey(p.id ?? '${p.idAssistida}-$index'),
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _cartaoPonto(
+                            context,
+                            index: index,
+                            ponto: p,
+                            assistida: assistida,
+                            carregando: carregando,
+                            cumpridoHoje: cumpridoHoje,
+                            descHoje: descHoje,
+                            inativa: inativa,
+                            ultima: ultimaVisita[p.idAssistida],
+                          ),
+                        );
+                      },
                     );
                   },
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cartaoPonto(
+    BuildContext context, {
+    required int index,
+    required AgendaPlanejada ponto,
+    required Assistida? assistida,
+    required bool carregando,
+    required bool cumpridoHoje,
+    required bool descHoje,
+    required bool inativa,
+    required DateTime? ultima,
+  }) {
+    final nome = carregando
+        ? 'Carregando assistida...'
+        : (assistida?.nomeCompleto ?? 'Assistida não encontrada');
+    final linha2 = [
+      if ((assistida?.bairro ?? '').isNotEmpty) assistida!.bairro!,
+      if ((assistida?.cidade ?? '').isNotEmpty) assistida!.cidade!,
+    ].join(' · ');
+    final proc = (assistida?.numeroProcesso ?? '').trim();
+    final obs = (ponto.observacoes ?? '').trim();
+    final feito = cumpridoHoje || descHoje;
+
+    void abrirFicha() {
+      if (assistida == null || carregando) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AssistidaDetailPage(assistida: assistida),
+        ),
+      );
+    }
+
+    return Material(
+      color: inativa ? EvaColors.neutralSoft : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: EvaColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: abrirFicha,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 5,
+                color: inativa
+                    ? EvaColors.border
+                    : _riscoBaseColor(assistida?.grauRisco),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: feito
+                              ? EvaColors.neutralSoft
+                              : EvaColors.primary,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          '${index + 1}',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontHeading,
+                            fontWeight: FontWeight.w800,
+                            color: feito ? EvaColors.textMuted : Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              nome,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: inativa
+                                    ? EvaColors.textMuted
+                                    : EvaColors.text,
+                              ),
+                            ),
+                            if (linha2.isNotEmpty)
+                              Text(
+                                linha2,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: EvaColors.textMuted,
+                                ),
+                              ),
+                            if (proc.isNotEmpty)
+                              Text(
+                                'Processo $proc',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: EvaColors.textMuted,
+                                ),
+                              ),
+                            if (obs.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'Obs.: $obs',
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            if (!carregando) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _chipExecucao(
+                                    context,
+                                    cumpridoHoje: cumpridoHoje,
+                                    descumprimentoHoje: descHoje,
+                                    ultimaVisitaHoje: ultima,
+                                  ),
+                                  _chipRisco(context, assistida?.grauRisco),
+                                  _chipMpu(
+                                    context,
+                                    assistida?.dataValidadeMedida,
+                                  ),
+                                  if (inativa) const EvaBadge('Inativa'),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      Column(
+                        children: [
+                          PopupMenuButton<String>(
+                            tooltip: 'Ações',
+                            icon: const Icon(
+                              Icons.more_vert,
+                              color: EvaColors.textMuted,
+                            ),
+                            onSelected: (value) async {
+                              if (value == 'remover') {
+                                await _confirmarExclusao(ponto);
+                                return;
+                              }
+                              if (assistida == null || carregando) return;
+                              if (value == 'detalhe') abrirFicha();
+                              if (value == 'visita') {
+                                await _abrirVisita(
+                                  assistida,
+                                  jaCumpridoHoje: cumpridoHoje,
+                                  inativa: inativa,
+                                );
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'detalhe',
+                                child: ListTile(
+                                  dense: true,
+                                  leading: Icon(Icons.badge_outlined),
+                                  title: Text('Ver ficha'),
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'visita',
+                                child: ListTile(
+                                  dense: true,
+                                  leading: Icon(Icons.add_task),
+                                  title: Text('Registrar visita'),
+                                ),
+                              ),
+                              PopupMenuDivider(),
+                              PopupMenuItem(
+                                value: 'remover',
+                                child: ListTile(
+                                  dense: true,
+                                  leading: Icon(
+                                    Icons.delete_outline,
+                                    color: EvaColors.danger,
+                                  ),
+                                  title: Text(
+                                    'Remover da rota',
+                                    style: TextStyle(color: EvaColors.danger),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          ReorderableDragStartListener(
+                            index: index,
+                            child: const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Icon(
+                                Icons.drag_indicator,
+                                color: EvaColors.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Numero extends StatelessWidget {
+  final int valor;
+  final String rotulo;
+  final Color fundo;
+  final Color cor;
+
+  const _Numero({
+    required this.valor,
+    required this.rotulo,
+    required this.fundo,
+    required this.cor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: fundo,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$valor',
+            style: TextStyle(
+              fontFamily: AppTheme.fontHeading,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: cor,
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              rotulo,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: cor,
+              ),
             ),
           ),
         ],

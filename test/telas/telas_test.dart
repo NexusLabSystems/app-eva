@@ -17,6 +17,7 @@ import 'package:patrulha_maria_da_penha/models/app_user_profile.dart';
 import 'package:patrulha_maria_da_penha/models/assistida.dart';
 import 'package:patrulha_maria_da_penha/pages/assistida_detail_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_agenda_page.dart';
+import 'package:patrulha_maria_da_penha/pages/guarnicao_planejada_page.dart';
 import 'package:patrulha_maria_da_penha/pages/visita_form_page.dart';
 import 'package:patrulha_maria_da_penha/pages/login_page.dart';
 import 'package:patrulha_maria_da_penha/pages/mapa_assistidas_page.dart';
@@ -220,5 +221,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await salvar(tester, 'mais');
+  });
+
+  testWidgets('Planejar escala', (tester) async {
+    await mostrar(tester, app(const GuarnicaoPlanejadaPage()));
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await salvar(tester, 'planejar');
   });
 }
