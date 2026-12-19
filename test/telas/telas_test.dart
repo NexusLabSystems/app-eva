@@ -19,6 +19,8 @@ import 'package:patrulha_maria_da_penha/pages/assistida_detail_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_agenda_page.dart';
 import 'package:patrulha_maria_da_penha/pages/guarnicao_planejada_page.dart';
 import 'package:patrulha_maria_da_penha/pages/admin_users_page.dart';
+import 'package:patrulha_maria_da_penha/pages/relatorio_servico_dia_form_page.dart';
+import 'package:patrulha_maria_da_penha/models/relatorio_servico_dia.dart';
 import 'package:patrulha_maria_da_penha/pages/autor_list_page.dart';
 import 'package:patrulha_maria_da_penha/pages/autor_detail_page.dart';
 import 'package:patrulha_maria_da_penha/models/autor.dart';
@@ -284,5 +286,24 @@ void main() {
     await mostrar(tester, app(const AdminUsersPage()));
     await esperar(tester);
     await salvar(tester, 'usuarios');
+  });
+
+  testWidgets('Formulário de relatório', (tester) async {
+    final snaps = await tester.runAsync(
+      () => db.collection('relatorios_servico').get(),
+    );
+    final d = snaps!.docs.firstWhere((d) => d.id.endsWith('PMP_ALFA'));
+    final rel = RelatorioServicoDia.fromMap(d.id, d.data());
+    await mostrar(tester, app(RelatorioServicoDiaFormPage(existing: rel)));
+    await esperar(tester);
+    await salvar(tester, 'relform1');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump();
+    await esperar(tester);
+    await salvar(tester, 'relform2');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump();
+    await esperar(tester);
+    await salvar(tester, 'relform3');
   });
 }

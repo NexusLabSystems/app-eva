@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app_theme.dart';
+import '../ui/eva_widgets.dart';
+
 import '../models/agenda_planejada.dart';
 import '../models/visita.dart';
 import '../models/relatorio_servico_dia.dart';
@@ -18,7 +21,8 @@ class RelatorioServicoDiaFormPage extends StatefulWidget {
       _RelatorioServicoDiaFormPageState();
 }
 
-class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPage> {
+class _RelatorioServicoDiaFormPageState
+    extends State<RelatorioServicoDiaFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   final _relService = RelatorioServicoDiaService();
@@ -37,7 +41,23 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
     }
     return _visitasDoDiaStream!;
   }
+
   final _agendaService = AgendaPlanejadaService();
+
+  // Agenda do dia/guarnição: só consulta de novo se dia ou guarnição mudar.
+  String? _chaveAgenda;
+  Stream<List<AgendaPlanejada>>? _agendaStream;
+
+  Stream<List<AgendaPlanejada>> _streamAgenda(DateTime dia, String gu) {
+    final chave = '${dia.toIso8601String()}|$gu';
+    if (_chaveAgenda != chave || _agendaStream == null) {
+      _chaveAgenda = chave;
+      _agendaStream = _agendaService.listarPorDataGuarnicao(dia, gu);
+    }
+    return _agendaStream!;
+  }
+
+  final _scroll = ScrollController();
 
   int _step = 0;
   bool _salvando = false;
@@ -69,6 +89,8 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
   List<AgendaPlanejada> _agendaFiltrada = [];
   bool _visitasLoaded = false;
   bool _agendaLoaded = false;
+
+  static const String kSemAlteracoes = 'Serviço Normal / Sem alterações';
 
   static const List<String> kGuarnicoes = [
     'PMP Alfa',
@@ -117,8 +139,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
 
     final ex = widget.existing;
     if (ex != null) {
-      _dataServico =
-          DateTime.fromMillisecondsSinceEpoch(ex.dataServico);
+      _dataServico = DateTime.fromMillisecondsSinceEpoch(ex.dataServico);
       _guarnicao = ex.guarnicao;
 
       _comandanteCtrl.text = ex.comandanteGuarnicao;
@@ -136,12 +157,16 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
       _justDivergenciaCtrl.text = ex.justificativaDivergencia ?? '';
 
       for (final a in ex.acoes) {
-        final d = _acoes[a.tipo];
-        if (d != null) {
-          d.selected = true;
-          d.qtdCtrl.text = a.quantidade?.toString() ?? '';
-          d.detCtrl.text = a.detalhe ?? '';
-        }
+        // Aceita nomes gravados com outra grafia (ex.: em maiúsculas) e
+        // mantém ações que não estão mais na lista, para não perdê-las.
+        final chave = _acoes.keys.firstWhere(
+          (k) => k.toLowerCase() == a.tipo.trim().toLowerCase(),
+          orElse: () => a.tipo,
+        );
+        final d = _acoes.putIfAbsent(chave, _AcaoDraft.new);
+        d.selected = true;
+        d.qtdCtrl.text = a.quantidade?.toString() ?? '';
+        d.detCtrl.text = a.detalhe ?? '';
       }
 
       for (final e in ex.eventos) {
@@ -152,6 +177,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
 
   @override
   void dispose() {
+    _scroll.dispose();
     _comandanteCtrl.dispose();
     _prefixoCtrl.dispose();
     _placaCtrl.dispose();
@@ -217,13 +243,11 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
   bool _acoesValidas() {
     final selected = _acoes.entries.where((e) => e.value.selected).toList();
     if (selected.isEmpty) return false;
-    if (selected.length == 1 &&
-        selected.first.key == 'Serviço Normal / Sem alterações') {
+    if (selected.length == 1 && selected.first.key == kSemAlteracoes) {
       return true;
     }
     // se marcou “sem alterações” junto com outras, remove a contradição
-    if (_acoes['Serviço Normal / Sem alterações']!.selected &&
-        selected.length > 1) {
+    if (_acoes[kSemAlteracoes]!.selected && selected.length > 1) {
       return true; // ainda deixa salvar; você pode preferir bloquear
     }
     return true;
@@ -234,21 +258,29 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
 
     if (!_visitasLoaded || !_agendaLoaded) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Aguarde carregar o resumo automático antes de salvar.')),
+        const SnackBar(
+          content: Text(
+            'Aguarde carregar o resumo automático antes de salvar.',
+          ),
+        ),
       );
       return;
     }
 
     if (!_acoesValidas()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione pelo menos uma ação do serviço.')),
+        const SnackBar(
+          content: Text('Selecione pelo menos uma ação do serviço.'),
+        ),
       );
       return;
     }
 
     if (!_resumoConfere && _justDivergenciaCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe a justificativa para divergência do resumo.')),
+        const SnackBar(
+          content: Text('Informe a justificativa para divergência do resumo.'),
+        ),
       );
       return;
     }
@@ -267,18 +299,15 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
 
       final resumo = _buildResumoAuto();
 
-      final acoes = _acoes.entries
-          .where((e) => e.value.selected)
-          .map((e) {
-            final qtd = int.tryParse(e.value.qtdCtrl.text.trim());
-            final det = e.value.detCtrl.text.trim();
-            return AcaoServico(
-              tipo: e.key,
-              quantidade: qtd,
-              detalhe: det.isEmpty ? null : det,
-            );
-          })
-          .toList();
+      final acoes = _acoes.entries.where((e) => e.value.selected).map((e) {
+        final qtd = int.tryParse(e.value.qtdCtrl.text.trim());
+        final det = e.value.detCtrl.text.trim();
+        return AcaoServico(
+          tipo: e.key,
+          quantidade: qtd,
+          detalhe: det.isEmpty ? null : det,
+        );
+      }).toList();
 
       final eventos = _eventos
           .map((d) => d.toModel(dataNorm))
@@ -298,17 +327,23 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
         placaViatura: _placaCtrl.text.trim().toUpperCase(),
         kmInicial: int.tryParse(_kmIniCtrl.text.trim()),
         kmFinal: int.tryParse(_kmFimCtrl.text.trim()),
-        efetivo: _efetivoCtrl.text.trim().isEmpty ? null : _efetivoCtrl.text.trim(),
-        observacoesGerais:
-            _obsGeralCtrl.text.trim().isEmpty ? null : _obsGeralCtrl.text.trim(),
-        pendenciasProximoServico:
-            _pendenciasCtrl.text.trim().isEmpty ? null : _pendenciasCtrl.text.trim(),
-        problemasOperacionais:
-            _problemasCtrl.text.trim().isEmpty ? null : _problemasCtrl.text.trim(),
+        efetivo: _efetivoCtrl.text.trim().isEmpty
+            ? null
+            : _efetivoCtrl.text.trim(),
+        observacoesGerais: _obsGeralCtrl.text.trim().isEmpty
+            ? null
+            : _obsGeralCtrl.text.trim(),
+        pendenciasProximoServico: _pendenciasCtrl.text.trim().isEmpty
+            ? null
+            : _pendenciasCtrl.text.trim(),
+        problemasOperacionais: _problemasCtrl.text.trim().isEmpty
+            ? null
+            : _problemasCtrl.text.trim(),
         resumoAuto: resumo,
         resumoConfere: _resumoConfere,
-        justificativaDivergencia:
-            _resumoConfere ? null : _justDivergenciaCtrl.text.trim(),
+        justificativaDivergencia: _resumoConfere
+            ? null
+            : _justDivergenciaCtrl.text.trim(),
         acoes: acoes,
         eventos: eventos,
       );
@@ -322,9 +357,9 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao salvar: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Falha ao salvar: $e')));
     } finally {
       if (mounted) setState(() => _salvando = false);
     }
@@ -334,6 +369,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
     final editing = widget.existing != null;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
           onTap: editing ? null : _pickData,
@@ -341,7 +377,6 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
           child: InputDecorator(
             decoration: InputDecoration(
               labelText: 'Data do serviço *',
-              border: const OutlineInputBorder(),
               enabled: !editing,
             ),
             child: Text(_fmtData(_dataServico)),
@@ -356,17 +391,16 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
           onChanged: editing ? null : (v) => setState(() => _guarnicao = v),
           decoration: InputDecoration(
             labelText: 'Guarnição *',
-            border: const OutlineInputBorder(),
             enabled: !editing,
           ),
-          validator: (v) => (v == null || v.trim().isEmpty) ? 'Selecione.' : null,
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? 'Selecione.' : null,
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: _comandanteCtrl,
           decoration: const InputDecoration(
             labelText: 'Comandante da guarnição *',
-            border: OutlineInputBorder(),
           ),
           validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe.' : null,
         ),
@@ -378,9 +412,9 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
                 controller: _prefixoCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Prefixo da viatura *',
-                  border: OutlineInputBorder(),
                 ),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe.' : null,
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Informe.' : null,
               ),
             ),
             const SizedBox(width: 12),
@@ -388,11 +422,9 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
               child: TextFormField(
                 controller: _placaCtrl,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Placa *',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe.' : null,
+                decoration: const InputDecoration(labelText: 'Placa *'),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Informe.' : null,
               ),
             ),
           ],
@@ -404,10 +436,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
               child: TextFormField(
                 controller: _kmIniCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'KM inicial',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'KM inicial'),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return null;
                   final n = int.tryParse(v.trim());
@@ -422,10 +451,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
               child: TextFormField(
                 controller: _kmFimCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'KM final',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'KM final'),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return null;
                   final n = int.tryParse(v.trim());
@@ -443,10 +469,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
         TextFormField(
           controller: _efetivoCtrl,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Efetivo (opcional)',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(labelText: 'Efetivo (opcional)'),
         ),
       ],
     );
@@ -460,226 +483,244 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
     if (gu.isEmpty) {
       _visitasLoaded = false;
       _agendaLoaded = false;
-      return const Text('Selecione a guarnição na etapa 1 para carregar o resumo.');
+      return const Text(
+        'Selecione a guarnição na etapa 1 para carregar o resumo.',
+        style: TextStyle(color: EvaColors.textMuted),
+      );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Visitas do dia (filtro de guarnição local)
-        StreamBuilder<List<Visita>>(
+    // Agenda primeiro (stream já filtrado por dia/gu); visitas por dentro.
+    return StreamBuilder<List<AgendaPlanejada>>(
+      stream: _streamAgenda(dataNorm, gu),
+      builder: (context, agendaSnap) {
+        _agendaFiltrada = agendaSnap.data ?? [];
+        _agendaLoaded = agendaSnap.hasData;
+
+        return StreamBuilder<List<Visita>>(
           stream: _streamVisitasDoDia(dataNorm),
           builder: (context, snap) {
             final all = snap.data ?? [];
-
-            final visitas = all.where((v) {
-              final sameDay = _sameDay(v.dataHora, dataNorm);
-              final vKey = RelatorioServicoDia.normalizeGuarnicaoKeyFromAny(v.guarnicao);
-              return sameDay && vKey == guKey;
+            _visitasFiltradas = all.where((v) {
+              final vKey = RelatorioServicoDia.normalizeGuarnicaoKeyFromAny(
+                v.guarnicao,
+              );
+              return _sameDay(v.dataHora, dataNorm) && vKey == guKey;
             }).toList();
-
-            _visitasFiltradas = visitas;
             _visitasLoaded = snap.hasData;
 
-            final resumoParcial = _agendaLoaded ? _buildResumoAuto() : null;
+            if (!_visitasLoaded || !_agendaLoaded) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
 
-            return Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: Theme.of(context).dividerColor),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            final r = _buildResumoAuto();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    const Text('Resumo automático (app)'),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _chip('Visitas', visitas.length.toString()),
-                        _chip(
-                          'Assistidas únicas',
-                          visitas.map((e) => e.idAssistida).toSet().length.toString(),
-                        ),
-                        _chip(
-                          'Descumprimentos',
-                          visitas.where((e) => e.houveDescumprimento).length.toString(),
-                        ),
-                        if (resumoParcial != null) ...[
-                          _chip('Agenda planejada', resumoParcial.agendaPlanejada.toString()),
-                          _chip('Agenda realizada', resumoParcial.agendaRealizada.toString()),
-                          _chip('Agenda não realizada', resumoParcial.agendaNaoRealizada.toString()),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Data: ${_fmtData(dataNorm)} • Guarnição: $gu',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-
-        const SizedBox(height: 12),
-
-        // Agenda (stream já filtrado por dia/gu)
-        StreamBuilder<List<AgendaPlanejada>>(
-          stream: _agendaService.listarPorDataGuarnicao(dataNorm, gu),
-          builder: (context, snap) {
-            _agendaFiltrada = snap.data ?? [];
-            _agendaLoaded = snap.hasData;
-
-            return Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: Theme.of(context).dividerColor),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    const Icon(Icons.event_note),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        snap.hasData
-                            ? 'Agenda carregada: ${_agendaFiltrada.length} ponto(s) planejado(s).'
-                            : 'Carregando agenda...',
+                      child: _Numero(
+                        valor: '${r.visitasTotal}',
+                        rotulo: 'Visitas',
+                        fundo: EvaColors.primarySoft,
+                        cor: EvaColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Numero(
+                        valor: '${r.descumprimentos}',
+                        rotulo: 'Descumpr.',
+                        fundo: r.descumprimentos > 0
+                            ? EvaColors.dangerSoft
+                            : EvaColors.neutralSoft,
+                        cor: r.descumprimentos > 0
+                            ? EvaColors.danger
+                            : EvaColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Numero(
+                        valor: '${r.agendaRealizada}/${r.agendaPlanejada}',
+                        rotulo: 'Agenda',
+                        fundo: EvaColors.successSoft,
+                        cor: EvaColors.success,
                       ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  '${r.assistidasUnicas} assistidas atendidas · '
+                  '${r.agendaNaoRealizada} ponto(s) da agenda não realizado(s)',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: EvaColors.textMuted,
+                  ),
+                ),
+              ],
             );
           },
-        ),
-      ],
+        );
+      },
     );
   }
 
-  static Widget _chip(String label, String value) {
-    return Chip(label: Text('$label: $value'));
-  }
-
   Widget _buildStep2() {
+    final marcadas = _acoes.values.where((d) => d.selected).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildResumoSection(),
-        const SizedBox(height: 12),
-
-        SwitchListTile(
-          value: _resumoConfere,
-          onChanged: (v) => setState(() => _resumoConfere = v),
-          title: const Text('Resumo confere com o serviço?'),
-          subtitle: const Text('Se não conferir, informe a justificativa.'),
-        ),
-        if (!_resumoConfere) ...[
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _justDivergenciaCtrl,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Justificativa da divergência *',
-              border: OutlineInputBorder(),
-            ),
+        EvaSectionCard(
+          titulo: 'Resumo automático',
+          icone: Icons.insights_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildResumoSection(),
+              const SizedBox(height: 8),
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _resumoConfere,
+                  onChanged: (v) => setState(() => _resumoConfere = v),
+                  title: const Text(
+                    'O resumo confere com o serviço?',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Se não conferir, explique a diferença.',
+                  ),
+                ),
+              ),
+              if (!_resumoConfere)
+                TextFormField(
+                  controller: _justDivergenciaCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Justificativa da divergência *',
+                  ),
+                ),
+            ],
           ),
-        ],
-
+        ),
         const SizedBox(height: 16),
-        const Text('Ações/alterações do serviço (marque e detalhe se necessário)'),
+        EvaSectionTitle(
+          'Ações do serviço',
+          trailing: EvaBadge(
+            '$marcadas marcada${marcadas == 1 ? '' : 's'}',
+            tom: marcadas > 0 ? EvaTom.roxo : EvaTom.neutro,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Marque o que foi feito. Quantidade e detalhe são opcionais.',
+          style: TextStyle(fontSize: 13, color: EvaColors.textMuted),
+        ),
         const SizedBox(height: 8),
-
-        for (final tipo in kAcoes) _acaoTile(tipo),
+        for (final tipo in _acoes.keys.toList()) _acaoTile(tipo),
       ],
     );
   }
 
   Widget _acaoTile(String tipo) {
     final d = _acoes[tipo]!;
-    final enabledDetail = d.selected;
+    final marcada = d.selected;
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Theme.of(context).dividerColor),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: marcada ? EvaColors.primarySoft : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: marcada ? EvaColors.primary : EvaColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             CheckboxListTile(
-              value: d.selected,
+              value: marcada,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: const EdgeInsets.only(left: 4, right: 12),
+              title: Text(
+                tipo,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: marcada ? FontWeight.w700 : FontWeight.w500,
+                  color: EvaColors.text,
+                ),
+              ),
               onChanged: (v) {
                 setState(() {
                   d.selected = v == true;
                   if (!d.selected) {
                     d.qtdCtrl.clear();
                     d.detCtrl.clear();
-                  } else {
-                    // se marcou outra ação e “sem alterações” estava selecionada, você pode desmarcar:
-                    if (tipo != 'SERVIÇO NORMAL / SEM ALTERAÇÕES RELEVANTES' &&
-                        _acoes['SERVIÇO NORMAL / SEM ALTERAÇÕES RELEVANTES']!.selected) {
-                      _acoes['SERVIÇO NORMAL / SEM ALTERAÇÕES RELEVANTES']!.selected = false;
-                    }
+                  } else if (tipo != kSemAlteracoes) {
+                    // Marcou outra ação: "sem alterações" deixa de valer.
+                    _acoes[kSemAlteracoes]?.selected = false;
                   }
                 });
               },
-              title: Text(tipo),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: TextFormField(
-                    controller: d.qtdCtrl,
-                    enabled: enabledDetail,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Qtd (opcional)',
-                      border: OutlineInputBorder(),
+            if (marcada)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 90,
+                      child: TextFormField(
+                        controller: d.qtdCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Qtd',
+                          isDense: true,
+                          fillColor: Colors.white,
+                        ),
+                        validator: (v) {
+                          if (!d.selected) return null;
+                          if (v == null || v.trim().isEmpty) return null;
+                          final n = int.tryParse(v.trim());
+                          if (n == null || n < 0) return 'Inválido.';
+                          return null;
+                        },
+                      ),
                     ),
-                    validator: (v) {
-                      if (!enabledDetail) return null;
-                      if (v == null || v.trim().isEmpty) return null;
-                      final n = int.tryParse(v.trim());
-                      if (n == null || n < 0) return 'Inválido.';
-                      return null;
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 4,
-                  child: TextFormField(
-                    controller: d.detCtrl,
-                    enabled: enabledDetail,
-                    decoration: const InputDecoration(
-                      labelText: 'Detalhe (opcional)',
-                      border: OutlineInputBorder(),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        controller: d.detCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Detalhe',
+                          isDense: true,
+                          fillColor: Colors.white,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
           ],
         ),
       ),
     );
+  }
+
+  /// Lista de tipos incluindo o valor atual, se ele vier de um relatório
+  /// antigo com outra grafia (evita erro ao abrir para edição).
+  List<String> _tiposEventoCom(String? atual) {
+    if (atual == null || kTiposEvento.contains(atual)) return kTiposEvento;
+    return [...kTiposEvento, atual];
   }
 
   void _addEvento() {
@@ -704,28 +745,28 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const Expanded(child: Text('Eventos excepcionais (opcional)')),
-            TextButton.icon(
-              onPressed: _addEvento,
-              icon: const Icon(Icons.add),
-              label: const Text('Adicionar'),
-            ),
-          ],
+        EvaSectionTitle(
+          'Eventos excepcionais',
+          trailing: TextButton.icon(
+            onPressed: _addEvento,
+            icon: const Icon(Icons.add),
+            label: const Text('Adicionar'),
+          ),
         ),
-        const SizedBox(height: 8),
-
+        const SizedBox(height: 4),
         if (_eventos.isEmpty)
-          const Text('Nenhum evento adicionado.'),
+          const Text(
+            'Apoio ao COPOM, manutenção de viatura, palestra... (opcional)',
+            style: TextStyle(fontSize: 13, color: EvaColors.textMuted),
+          ),
 
         for (int i = 0; i < _eventos.length; i++)
-          Card(
-            elevation: 0,
-            margin: const EdgeInsets.symmetric(vertical: 6),
-            shape: RoundedRectangleBorder(
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Theme.of(context).dividerColor),
+              border: Border.all(color: EvaColors.border),
             ),
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -736,14 +777,15 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           value: _eventos[i].tipo,
-                          items: kTiposEvento
-                              .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                          items: _tiposEventoCom(_eventos[i].tipo)
+                              .map(
+                                (t) =>
+                                    DropdownMenuItem(value: t, child: Text(t)),
+                              )
                               .toList(),
-                          onChanged: (v) => setState(() => _eventos[i].tipo = v),
-                          decoration: const InputDecoration(
-                            labelText: 'Tipo',
-                            border: OutlineInputBorder(),
-                          ),
+                          onChanged: (v) =>
+                              setState(() => _eventos[i].tipo = v),
+                          decoration: const InputDecoration(labelText: 'Tipo'),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -761,13 +803,15 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
                       Expanded(
                         child: InkWell(
                           onTap: () async {
-                            final t = await _pickTime(_eventos[i].inicio ?? TimeOfDay.now());
-                            if (t != null) setState(() => _eventos[i].inicio = t);
+                            final t = await _pickTime(
+                              _eventos[i].inicio ?? TimeOfDay.now(),
+                            );
+                            if (t != null)
+                              setState(() => _eventos[i].inicio = t);
                           },
                           child: InputDecorator(
                             decoration: const InputDecoration(
                               labelText: 'Início (opcional)',
-                              border: OutlineInputBorder(),
                             ),
                             child: Text(_eventos[i].inicioText),
                           ),
@@ -777,13 +821,14 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
                       Expanded(
                         child: InkWell(
                           onTap: () async {
-                            final t = await _pickTime(_eventos[i].fim ?? TimeOfDay.now());
+                            final t = await _pickTime(
+                              _eventos[i].fim ?? TimeOfDay.now(),
+                            );
                             if (t != null) setState(() => _eventos[i].fim = t);
                           },
                           child: InputDecorator(
                             decoration: const InputDecoration(
                               labelText: 'Fim (opcional)',
-                              border: OutlineInputBorder(),
                             ),
                             child: Text(_eventos[i].fimText),
                           ),
@@ -797,24 +842,21 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
                   TextFormField(
                     controller: _eventos[i].descCtrl,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Descrição',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Descrição'),
                   ),
                 ],
               ),
             ),
           ),
 
-        const SizedBox(height: 16),
-
+        const SizedBox(height: 20),
+        const EvaSectionTitle('Observações finais'),
+        const SizedBox(height: 10),
         TextFormField(
           controller: _obsGeralCtrl,
           maxLines: 4,
           decoration: const InputDecoration(
             labelText: 'Observações gerais (opcional)',
-            border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 12),
@@ -823,7 +865,6 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Pendências para o próximo serviço (opcional)',
-            border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 12),
@@ -832,7 +873,6 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Problemas operacionais (opcional)',
-            border: OutlineInputBorder(),
           ),
         ),
       ],
@@ -843,6 +883,7 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
     if (_step < 2) {
       if (!_formKey.currentState!.validate()) return;
       setState(() => _step += 1);
+      _irParaTopo();
       return;
     }
     _salvar();
@@ -851,76 +892,196 @@ class _RelatorioServicoDiaFormPageState extends State<RelatorioServicoDiaFormPag
   void _back() {
     if (_step == 0) return;
     setState(() => _step -= 1);
+    _irParaTopo();
   }
+
+  void _irParaTopo() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  static const _etapas = [
+    ('Serviço', 'Guarnição, viatura e efetivo'),
+    ('Resumo e ações', 'Confira o resumo e marque as ações'),
+    ('Encerramento', 'Eventos, pendências e problemas'),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final (titulo, subtitulo) = _etapas[_step];
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existing == null
-            ? 'Relatório do dia'
-            : 'Editar relatório'),
+        title: Text(
+          widget.existing == null ? 'Relatório do dia' : 'Editar relatório',
+        ),
       ),
       body: Form(
         key: _formKey,
         child: AbsorbPointer(
           absorbing: _salvando,
-          child: Stepper(
-            currentStep: _step,
-            onStepContinue: _continue,
-            onStepCancel: _back,
-            controlsBuilder: (context, details) {
-              return Padding(
-                padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            children: [
+              // Progresso das etapas
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _etapas.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: i <= _step
+                                ? EvaColors.primary
+                                : EvaColors.border,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: details.onStepContinue,
-                        icon: _salvando
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Icon(_step < 2 ? Icons.arrow_forward : Icons.save_outlined),
-                        label: Text(_step < 2 ? 'Continuar' : 'Salvar'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            titulo,
+                            style: const TextStyle(
+                              fontFamily: AppTheme.fontHeading,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: EvaColors.text,
+                            ),
+                          ),
+                          Text(
+                            subtitulo,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: EvaColors.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    if (_step > 0)
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: details.onStepCancel,
-                          child: const Text('Voltar'),
-                        ),
-                      ),
+                    EvaBadge('Etapa ${_step + 1} de 3', tom: EvaTom.roxo),
                   ],
                 ),
-              );
-            },
-            steps: [
-              Step(
-                title: const Text('Serviço'),
-                subtitle: const Text('Guarnição, viatura e efetivo'),
-                isActive: _step >= 0,
-                content: _buildStep1(),
               ),
-              Step(
-                title: const Text('Resumo e ações'),
-                subtitle: const Text('Resumo automático + checklist'),
-                isActive: _step >= 1,
-                content: _buildStep2(),
-              ),
-              Step(
-                title: const Text('Exceções e encerramento'),
-                subtitle: const Text('Eventos, pendências e problemas'),
-                isActive: _step >= 2,
-                content: _buildStep3(),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  // As três etapas ficam montadas (como no Stepper antigo),
+                  // para a validação e o resumo continuarem funcionando.
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Offstage(offstage: _step != 0, child: _buildStep1()),
+                      Offstage(offstage: _step != 1, child: _buildStep2()),
+                      Offstage(offstage: _step != 2, child: _buildStep3()),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
         ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: EvaColors.border)),
+          ),
+          child: Row(
+            children: [
+              if (_step > 0) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _salvando ? null : _back,
+                    child: const Text('Voltar'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                flex: 2,
+                child: FilledButton.icon(
+                  onPressed: _salvando ? null : _continue,
+                  icon: _salvando
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(
+                          _step < 2 ? Icons.arrow_forward : Icons.save_outlined,
+                        ),
+                  label: Text(_step < 2 ? 'Continuar' : 'Salvar relatório'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Numero extends StatelessWidget {
+  final String valor;
+  final String rotulo;
+  final Color fundo;
+  final Color cor;
+
+  const _Numero({
+    required this.valor,
+    required this.rotulo,
+    required this.fundo,
+    required this.cor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      decoration: BoxDecoration(
+        color: fundo,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            valor,
+            style: TextStyle(
+              fontFamily: AppTheme.fontHeading,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: cor,
+            ),
+          ),
+          Text(
+            rotulo,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cor,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -948,19 +1109,31 @@ class _EventoDraft {
   _EventoDraft.fromModel(EventoServico e) {
     tipo = e.tipo;
     descCtrl.text = e.descricao;
-
-    // inicio/fim virão como epoch; o form preenche via toModel (sem reverter aqui)
+    // Recupera os horários gravados (antes se perdiam ao editar).
+    TimeOfDay? hora(int? ms) => ms == null
+        ? null
+        : TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(ms));
+    inicio = hora(e.inicio);
+    fim = hora(e.fim);
   }
 
-  String get inicioText =>
-      inicio == null ? '—' : '${inicio!.hour.toString().padLeft(2, '0')}:${inicio!.minute.toString().padLeft(2, '0')}';
-  String get fimText =>
-      fim == null ? '—' : '${fim!.hour.toString().padLeft(2, '0')}:${fim!.minute.toString().padLeft(2, '0')}';
+  String get inicioText => inicio == null
+      ? '—'
+      : '${inicio!.hour.toString().padLeft(2, '0')}:${inicio!.minute.toString().padLeft(2, '0')}';
+  String get fimText => fim == null
+      ? '—'
+      : '${fim!.hour.toString().padLeft(2, '0')}:${fim!.minute.toString().padLeft(2, '0')}';
 
   EventoServico toModel(DateTime dataNorm) {
     int? toEpoch(TimeOfDay? t) {
       if (t == null) return null;
-      final dt = DateTime(dataNorm.year, dataNorm.month, dataNorm.day, t.hour, t.minute);
+      final dt = DateTime(
+        dataNorm.year,
+        dataNorm.month,
+        dataNorm.day,
+        t.hour,
+        t.minute,
+      );
       return dt.millisecondsSinceEpoch;
     }
 
