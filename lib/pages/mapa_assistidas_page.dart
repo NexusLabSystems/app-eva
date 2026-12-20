@@ -76,6 +76,21 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
     );
   }
 
+  // Pontos próximos viram uma bolha com o número; tocar aproxima o zoom.
+  static const _grupo = ClusterManagerId('assistidas');
+
+  void _abrirGrupo(Cluster c) {
+    final b = c.bounds;
+    final mesmoLugar =
+        b.northeast.latitude - b.southwest.latitude < 0.0005 &&
+        b.northeast.longitude - b.southwest.longitude < 0.0005;
+    _mapController?.animateCamera(
+      mesmoLugar
+          ? CameraUpdate.newLatLngZoom(c.position, 18)
+          : CameraUpdate.newLatLngBounds(b, 64),
+    );
+  }
+
   void _enquadrar(List<Assistida> lista) {
     final b = _limites(lista);
     if (b == null || _mapController == null) return;
@@ -148,7 +163,8 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final lista = snapshot.data!;
+          // Só quem está em acompanhamento (inativas não vão para o mapa).
+          final lista = snapshot.data!.where((a) => a.ativa != false).toList();
           final comLocal = lista.where((a) => a.temLocalizacao).toList();
           final semLocal = lista.length - comLocal.length;
 
@@ -182,6 +198,7 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
           final markers = filtradas.map((a) {
             return Marker(
               markerId: MarkerId(a.id ?? a.nomeCompleto),
+              clusterManagerId: _grupo,
               position: LatLng(a.latitude!, a.longitude!),
               icon: BitmapDescriptor.defaultMarkerWithHue(_hue(_riscoDe(a))),
               infoWindow: InfoWindow(
@@ -339,6 +356,12 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
                                 zoom: 12,
                               ),
                               markers: markers,
+                              clusterManagers: {
+                                ClusterManager(
+                                  clusterManagerId: _grupo,
+                                  onClusterTap: _abrirGrupo,
+                                ),
+                              },
                               onMapCreated: (controller) {
                                 _mapController = controller;
                                 _centralizou = true;

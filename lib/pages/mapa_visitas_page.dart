@@ -69,6 +69,8 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
         '${two(dt.hour)}:${two(dt.minute)}';
   }
 
+  static const _grupo = ClusterManagerId('visitas');
+
   Future<void> _enquadrar(List<Visita> visitas) async {
     final c = _mapController;
     if (c == null || visitas.isEmpty) return;
@@ -189,6 +191,7 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
                   markers.add(
                     Marker(
                       markerId: MarkerId('visita_$id'),
+                      clusterManagerId: _grupo,
                       position: LatLng(v.latitude!, v.longitude!),
                       icon: BitmapDescriptor.defaultMarkerWithHue(
                         v.houveDescumprimento
@@ -218,6 +221,14 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
                     : GoogleMap(
                         initialCameraPosition: _cameraInicial,
                         markers: markers,
+                        clusterManagers: {
+                          ClusterManager(
+                            clusterManagerId: _grupo,
+                            onClusterTap: (c) => _mapController?.animateCamera(
+                              CameraUpdate.newLatLngBounds(c.bounds, 64),
+                            ),
+                          ),
+                        },
                         onMapCreated: (controller) {
                           _mapController = controller;
                           _enquadrar(visitasComLocal);
