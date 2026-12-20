@@ -39,6 +39,7 @@ flutter:
   assets:
     - assets/icon/eva_icon.png
     - assets/icon/eva_foreground.png
+    - assets/icon/eva_logo.png
 
   # Fontes embutidas (licença OFL em assets/fonts/OFL-*.txt)
   fonts:
@@ -65,5 +66,8 @@ flutter_launcher_icons:
   ios: true
   image_path: "assets/icon/eva_icon.png"
   adaptive_icon_foreground: "assets/icon/eva_foreground.png"
-  adaptive_icon_background: "#1E2740"
+  adaptive_icon_background: "assets/icon/eva_background.png"
+  adaptive_icon_monochrome: "assets/icon/eva_monochrome.png"
+  adaptive_icon_foreground_inset: 0
+  remove_alpha_ios: true
   min_sdk_android: 21

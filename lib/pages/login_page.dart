@@ -214,19 +214,15 @@ class _LoginPageState extends State<LoginPage> {
                         borderRadius: BorderRadius.circular(26),
                         border: Border.all(color: EvaColors.headerBorder),
                       ),
-                      child: Center(
-                        child: Transform.scale(
-                          scale: 1.45,
-                          child: Image.asset(
-                            'assets/icon/eva_foreground.png',
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.shield_outlined,
-                              color: Colors.white,
-                              size: 40,
-                            ),
-                          ),
+                      padding: const EdgeInsets.all(10),
+                      child: Image.asset(
+                        'assets/icon/eva_logo.png',
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.shield_outlined,
+                          color: Colors.white,
+                          size: 40,
                         ),
                       ),
                     ),
