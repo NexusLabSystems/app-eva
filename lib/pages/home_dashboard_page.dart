@@ -53,6 +53,21 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) VersaoService.verificar(context);
     });
+    // Quem deixa o app aberto em segundo plano também recebe o aviso ao
+    // voltar para ele (no máximo uma consulta a cada 6 horas).
+    _ciclo = AppLifecycleListener(
+      onResume: () {
+        if (mounted) VersaoService.verificar(context);
+      },
+    );
+  }
+
+  late final AppLifecycleListener _ciclo;
+
+  @override
+  void dispose() {
+    _ciclo.dispose();
+    super.dispose();
   }
 
   /// Início (inclusive) e fim (exclusivo) do período selecionado.

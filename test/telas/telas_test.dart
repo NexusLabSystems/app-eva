@@ -40,6 +40,7 @@ import 'package:patrulha_maria_da_penha/pages/mapa_assistidas_page.dart';
 import 'package:patrulha_maria_da_penha/pages/main_shell_page.dart';
 import 'package:patrulha_maria_da_penha/pages/session_scope.dart';
 import 'package:patrulha_maria_da_penha/services/app_firestore.dart';
+import 'package:patrulha_maria_da_penha/services/versao_service.dart';
 
 import 'dados_exemplo.dart';
 
@@ -282,6 +283,21 @@ void main() {
     for (final ms in [80, 160, 400, 700]) {
       await ate(ms, 'volta_${ms}ms');
     }
+  });
+
+  testWidgets('Aviso de atualização', (tester) async {
+    await mostrar(
+      tester,
+      app(
+        const DialogoAtualizacao(
+          url: 'https://exemplo/eva.apk',
+          versao: 4,
+          mensagem: 'Novidades: correções no mapa e no relatório.',
+          obrigatoria: false,
+        ),
+      ),
+    );
+    await salvar(tester, 'atualizacao');
   });
 
   testWidgets('Assistidas', (tester) async {
