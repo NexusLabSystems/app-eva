@@ -158,7 +158,7 @@ class _AgendaGuarnicoesPageState extends State<AgendaGuarnicoesPage> {
               final pontosRota = <LatLng>[];
               for (final v in visitasDoDia) {
                 final a = mapaAssistidas[v.idAssistida];
-                if (a != null && a.latitude != null && a.longitude != null) {
+                if (a != null && a.temLocalizacao) {
                   pontosRota.add(LatLng(a.latitude!, a.longitude!));
                 }
               }

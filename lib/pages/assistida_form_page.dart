@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../models/assistida.dart';
+import '../models/coordenada.dart';
 import '../services/assistida_service.dart';
 import '../services/storage_service.dart';
 
@@ -683,9 +684,10 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
 
     final bool isEdicao = widget.initial != null;
     const espaco = SizedBox(height: 12);
-    final temCoord =
-        _latitudeController.text.trim().isNotEmpty &&
-        _longitudeController.text.trim().isNotEmpty;
+    final temCoord = coordenadaValida(
+      _parseCoordenada(_latitudeController.text),
+      _parseCoordenada(_longitudeController.text),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -905,7 +907,14 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
                               child: Text(
                                 temCoord
                                     ? 'Localização no mapa definida'
-                                    : 'Sem localização no mapa',
+                                    : (_latitudeController.text
+                                                  .trim()
+                                                  .isEmpty &&
+                                              _longitudeController.text
+                                                  .trim()
+                                                  .isEmpty
+                                          ? 'Sem localização no mapa'
+                                          : 'Coordenadas inválidas: confira'),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -919,6 +928,13 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
                             Expanded(
                               child: TextFormField(
                                 controller: _latitudeController,
+                                validator: (v) {
+                                  if ((v ?? '').trim().isEmpty) return null;
+                                  return erroCoordenada(
+                                    _parseCoordenada(v ?? ''),
+                                    latitude: true,
+                                  );
+                                },
                                 decoration: const InputDecoration(
                                   labelText: 'Latitude',
                                   hintText: '-9.735000',
@@ -937,6 +953,13 @@ class _AssistidaFormPageState extends State<AssistidaFormPage> {
                             Expanded(
                               child: TextFormField(
                                 controller: _longitudeController,
+                                validator: (v) {
+                                  if ((v ?? '').trim().isEmpty) return null;
+                                  return erroCoordenada(
+                                    _parseCoordenada(v ?? ''),
+                                    latitude: false,
+                                  );
+                                },
                                 decoration: const InputDecoration(
                                   labelText: 'Longitude',
                                   hintText: '-36.650000',

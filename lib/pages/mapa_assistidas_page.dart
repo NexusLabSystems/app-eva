@@ -149,9 +149,7 @@ class _MapaAssistidasPageState extends State<MapaAssistidasPage> {
           }
 
           final lista = snapshot.data!;
-          final comLocal = lista
-              .where((a) => a.latitude != null && a.longitude != null)
-              .toList();
+          final comLocal = lista.where((a) => a.temLocalizacao).toList();
           final semLocal = lista.length - comLocal.length;
 
           if (comLocal.isEmpty) {

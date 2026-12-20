@@ -541,9 +541,9 @@ class _GuarnicaoAgendaPageState extends State<GuarnicaoAgendaPage> {
               for (int i = 0; i < pontos.length; i++) {
                 final p = pontos[i];
                 final a = _assistidaCache[p.idAssistida];
-                if (a?.latitude == null || a?.longitude == null) continue;
+                if (a == null || !a.temLocalizacao) continue;
 
-                final pos = LatLng(a!.latitude!, a.longitude!);
+                final pos = LatLng(a.latitude!, a.longitude!);
                 pontosRota.add(pos);
 
                 markers.add(

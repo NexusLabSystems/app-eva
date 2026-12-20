@@ -1,3 +1,5 @@
+import 'coordenada.dart';
+
 class Assistida {
   final String? id; // ID do documento no Firestore
 
@@ -20,6 +22,9 @@ class Assistida {
   final String? fotoUrl;
   final double? latitude;
   final double? longitude;
+
+  /// Tem latitude/longitude válidas (dentro do Brasil).
+  bool get temLocalizacao => coordenadaValida(latitude, longitude);
 
   // Endereço
   final String? logradouro;
@@ -71,7 +76,6 @@ class Assistida {
   // ✅ MÚLTIPLA SELEÇÃO
   final List<String> tiposViolenciaSofrida; // NOVO (lista)
   final String? localAgressao;
-
 
   // Status de acompanhamento
   final bool ativa; // true = em acompanhamento
@@ -243,7 +247,8 @@ class Assistida {
     if (v is num) return v != 0;
     final s = v.toString().trim().toLowerCase();
     if (s == 'true' || s == 'sim' || s == 's' || s == '1') return true;
-    if (s == 'false' || s == 'não' || s == 'nao' || s == 'n' || s == '0') return false;
+    if (s == 'false' || s == 'não' || s == 'nao' || s == 'n' || s == '0')
+      return false;
     return null;
   }
 
@@ -251,7 +256,10 @@ class Assistida {
   static List<String> _asStringList(dynamic v) {
     if (v == null) return [];
     if (v is List) {
-      return v.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList();
+      return v
+          .map((e) => e.toString())
+          .where((e) => e.trim().isNotEmpty)
+          .toList();
     }
     final s = v.toString().trim();
     if (s.isEmpty) return [];
@@ -264,7 +272,9 @@ class Assistida {
       nomeCompleto: _asString(map['nomeCompleto']) ?? '',
       nomeSocial: _asString(map['nomeSocial']),
       dataNascimento: map['dataNascimento'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(_asInt(map['dataNascimento']) ?? 0)
+          ? DateTime.fromMillisecondsSinceEpoch(
+              _asInt(map['dataNascimento']) ?? 0,
+            )
           : null,
 
       idade: _asInt(map['idade']),
@@ -290,10 +300,14 @@ class Assistida {
       numeroProcesso: _asString(map['numeroProcesso']),
       varaComarca: _asString(map['varaComarca']),
       dataConcessaoMedida: map['dataConcessaoMedida'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(_asInt(map['dataConcessaoMedida']) ?? 0)
+          ? DateTime.fromMillisecondsSinceEpoch(
+              _asInt(map['dataConcessaoMedida']) ?? 0,
+            )
           : null,
       dataValidadeMedida: map['dataValidadeMedida'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(_asInt(map['dataValidadeMedida']) ?? 0)
+          ? DateTime.fromMillisecondsSinceEpoch(
+              _asInt(map['dataValidadeMedida']) ?? 0,
+            )
           : null,
       situacaoMedida: _asString(map['situacaoMedida']),
       tipoMedidaPrincipal: _asString(map['tipoMedidaPrincipal']),
@@ -301,7 +315,9 @@ class Assistida {
 
       grauRisco: _asString(map['grauRisco']),
       dataAvaliacaoRisco: map['dataAvaliacaoRisco'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(_asInt(map['dataAvaliacaoRisco']) ?? 0)
+          ? DateTime.fromMillisecondsSinceEpoch(
+              _asInt(map['dataAvaliacaoRisco']) ?? 0,
+            )
           : null,
       responsavelAvaliacao: _asString(map['responsavelAvaliacao']),
       observacoesGerais: _asString(map['observacoesGerais']),
@@ -319,11 +335,15 @@ class Assistida {
       faixaEtariaFilhos: _asString(map['faixaEtariaFilhos']),
 
       possuiFilhosComAgressor: _asBool(map['possuiFilhosComAgressor']),
-      quantidadeFilhosComAgressor: _asString(map['quantidadeFilhosComAgressor']),
+      quantidadeFilhosComAgressor: _asString(
+        map['quantidadeFilhosComAgressor'],
+      ),
 
       profissao: _asString(map['profissao']),
       localTrabalho: _asString(map['localTrabalho']),
-      principalResponsavelSustento: _asString(map['principalResponsavelSustento']),
+      principalResponsavelSustento: _asString(
+        map['principalResponsavelSustento'],
+      ),
 
       beneficioGoverno: _asString(map['beneficioGoverno']),
       possuiNis: _asBool(map['possuiNis']),
@@ -339,7 +359,9 @@ class Assistida {
       inativadaPor: _asString(map['inativadaPor']),
 
       // ✅ lê lista nova; se existir campo antigo 'tipoViolenciaSofrida', também funciona
-      tiposViolenciaSofrida: _asStringList(map['tiposViolenciaSofrida'] ?? map['tipoViolenciaSofrida']),
+      tiposViolenciaSofrida: _asStringList(
+        map['tiposViolenciaSofrida'] ?? map['tipoViolenciaSofrida'],
+      ),
       localAgressao: _asString(map['localAgressao']),
     );
   }

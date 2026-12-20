@@ -4,6 +4,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../app_theme.dart';
 import '../ui/eva_widgets.dart';
 
+import '../models/coordenada.dart';
 import '../models/visita.dart';
 import '../models/assistida.dart';
 import '../services/visita_service.dart';
@@ -103,7 +104,7 @@ class _MapaVisitasPageState extends State<MapaVisitasPage> {
         builder: (context, visitaSnapshot) {
           final todasVisitas = visitaSnapshot.data ?? const <Visita>[];
           final comLocal = todasVisitas
-              .where((v) => v.latitude != null && v.longitude != null)
+              .where((v) => coordenadaValida(v.latitude, v.longitude))
               .toList();
           final totalDesc = comLocal.where((v) => v.houveDescumprimento).length;
           final visitasComLocal = _somenteDescumprimento

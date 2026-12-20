@@ -521,7 +521,7 @@ class _AssistidaDetailPageState extends State<AssistidaDetailPage> {
     }
 
     final endereco = enderecoParts.join(', ');
-    final temCoord = assistida.latitude != null && assistida.longitude != null;
+    final temCoord = assistida.temLocalizacao;
     final nomeSocial = (assistida.nomeSocial ?? '').trim();
 
     final perfilSocial = _linhas([
