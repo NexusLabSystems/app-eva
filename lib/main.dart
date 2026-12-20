@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'app_theme.dart';
+import 'pages/abertura.dart';
 import 'pages/auth_gate.dart';
 import 'services/fcm_service.dart';
 
@@ -14,7 +15,6 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 
-
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -25,6 +25,8 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       home: AuthGate(),
+      // Abertura animada por cima do app enquanto a primeira tela carrega.
+      builder: (context, child) => AberturaEva(child: child!),
     );
   }
 }

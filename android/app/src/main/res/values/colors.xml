@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#1E2740</color>
+    <!-- Roxo da abertura: igual ao fundo da animação do app -->
+    <color name="eva_roxo">#3B1F5C</color>
     <color name="notification_color">#D42B2B</color>
 </resources>

@@ -6,6 +6,7 @@ import '../models/app_user_profile.dart';
 import '../services/user_profile_service.dart';
 import '../services/fcm_service.dart'; // ← NOVO
 
+import 'abertura.dart';
 import 'access_pending_page.dart';
 import 'complete_profile_page.dart';
 import 'main_shell_page.dart';
@@ -29,7 +30,7 @@ class AuthGate extends StatelessWidget {
         }
 
         final user = authSnap.data;
-        if (user == null) return const LoginPage();
+        if (user == null) return const MarcaPronto(child: LoginPage());
 
         return _ProfileGate(user: user, profiles: _profiles);
       },
@@ -77,11 +78,13 @@ class _ProfileGateState extends State<_ProfileGate> {
       stream: _perfilStream,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Scaffold(
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Erro ao carregar perfil: ${snap.error}'),
+          return MarcaPronto(
+            child: Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text('Erro ao carregar perfil: ${snap.error}'),
+                ),
               ),
             ),
           );
@@ -107,13 +110,17 @@ class _ProfileGateState extends State<_ProfileGate> {
         final ordemOk = (profile.numeroOrdem ?? '').trim().isNotEmpty;
 
         if (!nomeOk || !ordemOk) {
-          return CompleteProfilePage(
-            nomeGuerraInicial: profile.nomeGuerra,
-            numeroOrdemInicial: profile.numeroOrdem,
+          return MarcaPronto(
+            child: CompleteProfilePage(
+              nomeGuerraInicial: profile.nomeGuerra,
+              numeroOrdemInicial: profile.numeroOrdem,
+            ),
           );
         }
 
-        if (!profile.ativo) return const AccessPendingPage();
+        if (!profile.ativo) {
+          return const MarcaPronto(child: AccessPendingPage());
+        }
 
         // ── Usuário ativo: salva token FCM uma única vez por sessão ─────────
         if (!_fcmRegistered) {
@@ -148,7 +155,9 @@ class _ProfileGateState extends State<_ProfileGate> {
           );
         }
 
-        return SessionScope(profile: profile, child: const MainShellPage());
+        return MarcaPronto(
+          child: SessionScope(profile: profile, child: const MainShellPage()),
+        );
       },
     );
   }

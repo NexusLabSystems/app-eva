@@ -1,4 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import 'ui/eva_transicao.dart';
 
 /// Cores do visual "Lilás da campanha" (direção C).
 ///
@@ -126,6 +129,14 @@ class AppTheme {
 
     return base.copyWith(
       textTheme: textTheme,
+
+      // Troca de tela suave (desliza e aparece) em vez do padrão.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: EvaTransicao(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
 
       // Faixa roxa com cantos arredondados embaixo em todas as telas.
       appBarTheme: AppBarTheme(

@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:patrulha_maria_da_penha/pages/abertura.dart';
 import 'package:patrulha_maria_da_penha/app_theme.dart';
 import 'package:patrulha_maria_da_penha/models/app_user_profile.dart';
 import 'package:patrulha_maria_da_penha/models/assistida.dart';
@@ -133,6 +134,8 @@ void main() {
     MapaAssistidasPage.semMapaNativo = true;
     AdminUsersPage.uidSubstituto = 'u1';
     MapaVisitasPage.semMapaNativo = true;
+    // As telas são montadas direto, sem a abertura por cima.
+    AberturaEva.revelando.value = true;
   });
 
   setUp(() async {
@@ -204,6 +207,81 @@ void main() {
       ),
     );
     await salvar(tester, 'login');
+  });
+
+  testWidgets('Abertura e transições', (tester) async {
+    AberturaEva.pronto.value = false;
+    AberturaEva.revelando.value = false;
+    addTearDown(() => AberturaEva.revelando.value = true);
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    tester.view.padding = const FakeViewPadding(top: 24 * 2);
+    tester.view.viewPadding = const FakeViewPadding(top: 24 * 2);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _chave,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          builder: (context, child) => AberturaEva(child: child!),
+          home: const MarcaPronto(child: LoginPage()),
+        ),
+      ),
+    );
+    // Carrega a imagem do logo.
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 200)),
+    );
+    var t = 0;
+    // Com EVA_VIDEO=1, salva um quadro a cada 33 ms (30 fps) em vez de só
+    // os instantes listados — dá para montar um vídeo da abertura.
+    final video = Platform.environment['EVA_VIDEO'] == '1';
+    var quadro = 0;
+    Future<void> ate(int ms, String nome) async {
+      if (video) {
+        while (t + 33 <= ms) {
+          await tester.pump(const Duration(milliseconds: 33));
+          t += 33;
+          await salvar(
+            tester,
+            'video_${(quadro++).toString().padLeft(4, '0')}',
+          );
+        }
+        return;
+      }
+      await tester.pump(Duration(milliseconds: ms - t));
+      t = ms;
+      await salvar(tester, 'abertura_$nome');
+    }
+
+    for (final ms in [80, 250, 450, 700, 1000, 1450]) {
+      await ate(ms, '${ms}ms');
+    }
+    for (final ms in [1650, 1850, 2050, 2250, 2450, 2700, 3200, 3800]) {
+      await ate(ms, '${ms}ms');
+    }
+    expect(find.text('PATRULHA MARIA DA PENHA · 3º BPM'), findsOneWidget);
+
+    await tester.tap(find.text('Quero criar uma conta'));
+    t = 0;
+    for (final ms in [120, 300, 600, 1300, 1800]) {
+      await ate(ms, 'cadastro_${ms}ms');
+    }
+
+    // Transição entre telas: abre uma tela por cima e volta.
+    final nav = Navigator.of(tester.element(find.byType(LoginPage)));
+    nav.push(
+      MaterialPageRoute<void>(builder: (_) => const AccessPendingPage()),
+    );
+    t = 0;
+    for (final ms in [60, 140, 220, 420, 1000]) {
+      await ate(ms, 'tela_${ms}ms');
+    }
+    nav.pop();
+    t = 0;
+    for (final ms in [80, 160, 400, 700]) {
+      await ate(ms, 'volta_${ms}ms');
+    }
   });
 
   testWidgets('Assistidas', (tester) async {
