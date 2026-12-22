@@ -1,4 +1,7 @@
+import 'tipo_visita.dart';
+
 class Visita {
+  final TipoVisita tipo;
   final String? id;
   final String idAssistida;
   final String? idAutor; // opcional
@@ -15,6 +18,7 @@ class Visita {
 
   Visita({
     this.id,
+    this.tipo = TipoVisita.presencial,
     required this.idAssistida,
     this.idAutor,
     required this.dataHora,
@@ -30,6 +34,7 @@ class Visita {
 
   Map<String, dynamic> toMap() {
     return {
+      'tipoVisita': tipo.valor,
       'idAssistida': idAssistida,
       'idAutor': idAutor,
       'dataHora': dataHora.millisecondsSinceEpoch,
@@ -47,6 +52,7 @@ class Visita {
   factory Visita.fromMap(String id, Map<String, dynamic> map) {
     return Visita(
       id: id,
+      tipo: TipoVisita.doValor(map['tipoVisita']),
       idAssistida: map['idAssistida'],
       idAutor: map['idAutor'],
       dataHora: DateTime.fromMillisecondsSinceEpoch(map['dataHora']),

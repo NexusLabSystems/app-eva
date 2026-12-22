@@ -5,6 +5,7 @@ import '../app_theme.dart';
 import '../ui/eva_widgets.dart';
 import '../models/agenda_planejada.dart';
 import '../models/assistida.dart';
+import '../models/tipo_visita.dart';
 import '../models/visita.dart';
 
 import '../services/agenda_planejada_service.dart';
@@ -266,9 +267,14 @@ class _GuarnicaoAgendaPageState extends State<GuarnicaoAgendaPage> {
     );
   }
 
-  void _registrarVisita(Assistida assistida) {
+  void _registrarVisita(Assistida assistida, TipoVisita? tipo) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => VisitaFormPage(assistida: assistida)),
+      MaterialPageRoute(
+        builder: (_) => VisitaFormPage(
+          assistida: assistida,
+          tipoInicial: tipo ?? TipoVisita.presencial,
+        ),
+      ),
     );
   }
 
@@ -852,7 +858,7 @@ class _GuarnicaoAgendaPageState extends State<GuarnicaoAgendaPage> {
                               : () => _abrirAssistida(assistida),
                           onRegistrar: assistida == null
                               ? null
-                              : () => _registrarVisita(assistida),
+                              : () => _registrarVisita(assistida, ponto.tipo),
                         ),
                       );
                     },
@@ -1062,6 +1068,12 @@ class _CartaoAgenda extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         statusBadge,
+                        if (ponto.tipo != null)
+                          EvaBadge(
+                            ponto.tipo!.valor,
+                            tom: EvaTom.roxo,
+                            icone: ponto.tipo!.icone,
+                          ),
                         if (!carregando && a != null)
                           EvaBadge.risco(a.grauRisco),
                         if (a?.ativa == false) const EvaBadge('Inativa'),
@@ -1106,7 +1118,7 @@ class _CartaoAgenda extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Nova visita'),
+                        label: const Text('Novo registro'),
                       )
                     : FilledButton.icon(
                         onPressed: onRegistrar,
@@ -1115,7 +1127,7 @@ class _CartaoAgenda extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
                         icon: const Icon(Icons.check_circle_outline, size: 18),
-                        label: const Text('Registrar visita'),
+                        label: const Text('Registrar'),
                       ),
               ),
             ],

@@ -4,13 +4,21 @@ import 'package:geolocator/geolocator.dart';
 import '../app_theme.dart';
 import '../ui/eva_widgets.dart';
 import '../models/assistida.dart';
+import '../models/tipo_visita.dart';
 import '../models/visita.dart';
 import '../services/visita_service.dart';
 
 class VisitaFormPage extends StatefulWidget {
   final Assistida assistida;
 
-  const VisitaFormPage({super.key, required this.assistida});
+  /// Tipo já marcado ao abrir (vem do ponto da agenda, quando houver).
+  final TipoVisita tipoInicial;
+
+  const VisitaFormPage({
+    super.key,
+    required this.assistida,
+    this.tipoInicial = TipoVisita.presencial,
+  });
 
   @override
   State<VisitaFormPage> createState() => _VisitaFormPageState();
@@ -29,15 +37,7 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
   // Situação encontrada (lista de opções)
   String? _situacaoSelecionada;
 
-  final List<String> _situacoesPadrao = [
-    'Assistida localizada - situação normal',
-    'Assistida localizada - sinais de vulnerabilidade',
-    'Assistida não localizada - residência fechada',
-    'Assistida não localizada - mudou-se',
-    'Autor presente - cumprindo medida',
-    'Autor presente - descumprimento de medida',
-    'Situação de risco iminente',
-  ];
+  late TipoVisita _tipo = widget.tipoInicial;
 
   // Guarnição (dropdown fixo)
   static const List<String> _guarnicoes = [
@@ -151,7 +151,7 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
     if (widget.assistida.id == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Assistida sem ID não pode receber visita.'),
+          content: Text('Assistida sem ID não pode receber registro.'),
         ),
       );
       return;
@@ -162,7 +162,7 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Assistida está INATIVA. Confirme no topo do formulário para registrar a visita.',
+            'Assistida está INATIVA. Confirme no topo do formulário para registrar.',
           ),
         ),
       );
@@ -172,7 +172,10 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
     setState(() => _salvando = true);
 
     try {
+      // No contato telefônico a posição da guarnição não diz nada.
+      final comLocal = _tipo != TipoVisita.telefone;
       final visita = Visita(
+        tipo: _tipo,
         idAssistida: widget.assistida.id!,
         idAutor: null, // se quiser vincular autor depois, ajuste aqui
         dataHora: _dataHora,
@@ -182,8 +185,8 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
         observacoesGerais: _observacoesController.text.trim().isEmpty
             ? null
             : _observacoesController.text.trim(),
-        latitude: _latitude,
-        longitude: _longitude,
+        latitude: comLocal ? _latitude : null,
+        longitude: comLocal ? _longitude : null,
       );
 
       await _visitaService.criarVisita(visita);
@@ -192,9 +195,9 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
       Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Erro ao salvar visita: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao salvar o registro: $e')),
+        );
       }
     } finally {
       if (mounted) {
@@ -205,6 +208,18 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
     }
   }
 
+  void _escolherTipo(TipoVisita t) {
+    if (t == _tipo) return;
+    setState(() {
+      // A chave ligada pela situação anterior não vale para o novo tipo.
+      if ((_situacaoSelecionada ?? '').contains('descumprimento')) {
+        _houveDescumprimento = false;
+      }
+      _tipo = t;
+      _situacaoSelecionada = null;
+    });
+  }
+
   void _escolherSituacao(String s) {
     setState(() {
       _situacaoSelecionada = s;
@@ -213,6 +228,11 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
         _houveDescumprimento = true;
       }
     });
+  }
+
+  String _semPrefixo(String s) {
+    final t = s.substring(s.indexOf(' - ') + 3);
+    return t[0].toUpperCase() + t.substring(1);
   }
 
   @override
@@ -230,7 +250,7 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
     ].join(' · ');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Registrar visita')),
+      appBar: AppBar(title: const Text('Novo registro')),
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -250,7 +270,7 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
                     ),
                   )
                 : const Icon(Icons.check),
-            label: Text(_salvando ? 'Salvando…' : 'Salvar visita'),
+            label: Text(_salvando ? 'Salvando…' : 'Salvar registro'),
           ),
         ),
       ),
@@ -324,7 +344,7 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Para registrar uma visita mesmo assim, confirme abaixo.',
+                      'Para registrar mesmo assim, confirme abaixo.',
                       style: TextStyle(
                         fontSize: 13,
                         color: EvaColors.dangerText,
@@ -348,6 +368,25 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
                 ),
               ),
             ],
+
+            const SizedBox(height: 20),
+            const EvaSectionTitle('Tipo de registro'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final t in TipoVisita.values) ...[
+                  Expanded(
+                    child: _OpcaoCurta(
+                      texto: t.rotulo,
+                      icone: t.icone,
+                      ativo: t == _tipo,
+                      onTap: () => _escolherTipo(t),
+                    ),
+                  ),
+                  if (t != TipoVisita.values.last) const SizedBox(width: 8),
+                ],
+              ],
+            ),
 
             const SizedBox(height: 20),
             const EvaSectionTitle('Quando'),
@@ -429,20 +468,28 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
             ),
 
             const SizedBox(height: 20),
-            const EvaSectionTitle('Situação encontrada'),
+            EvaSectionTitle(
+              _tipo == TipoVisita.telefone
+                  ? 'Resultado do contato'
+                  : 'Situação encontrada',
+            ),
             const SizedBox(height: 8),
             FormField<String>(
+              key: ValueKey(_tipo),
               validator: (_) => (_situacaoSelecionada ?? '').isEmpty
-                  ? 'Selecione a situação encontrada'
+                  ? 'Selecione uma opção'
                   : null,
               builder: (field) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final s in _situacoesPadrao)
+                  for (final s in _tipo.situacoes)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _OpcaoSituacao(
-                        texto: s,
+                        // Nos outros tipos o prefixo repetiria o tipo já escolhido.
+                        texto: _tipo == TipoVisita.presencial
+                            ? s
+                            : _semPrefixo(s),
                         ativo: s == _situacaoSelecionada,
                         onTap: () {
                           _escolherSituacao(s);
@@ -509,49 +556,51 @@ class _VisitaFormPageState extends State<VisitaFormPage> {
               maxLines: 6,
             ),
 
-            const SizedBox(height: 20),
-            const EvaSectionTitle('Localização da guarnição'),
-            const SizedBox(height: 8),
-            if (_latitude != null && _longitude != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle,
-                      color: EvaColors.success,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Registrada: ${_latitude!.toStringAsFixed(5)}, '
-                        '${_longitude!.toStringAsFixed(5)}',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          color: EvaColors.success,
-                          fontWeight: FontWeight.w600,
+            if (_tipo != TipoVisita.telefone) ...[
+              const SizedBox(height: 20),
+              const EvaSectionTitle('Localização da guarnição'),
+              const SizedBox(height: 8),
+              if (_latitude != null && _longitude != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle,
+                        color: EvaColors.success,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Registrada: ${_latitude!.toStringAsFixed(5)}, '
+                          '${_longitude!.toStringAsFixed(5)}',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: EvaColors.success,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+              OutlinedButton.icon(
+                onPressed: _carregandoLocal ? null : _obterLocalizacaoAtual,
+                icon: _carregandoLocal
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.my_location),
+                label: Text(
+                  _latitude == null
+                      ? 'Usar minha localização atual'
+                      : 'Atualizar localização',
                 ),
               ),
-            OutlinedButton.icon(
-              onPressed: _carregandoLocal ? null : _obterLocalizacaoAtual,
-              icon: _carregandoLocal
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location),
-              label: Text(
-                _latitude == null
-                    ? 'Usar minha localização atual'
-                    : 'Atualizar localização',
-              ),
-            ),
+            ],
           ],
         ),
       ),
@@ -577,11 +626,13 @@ class _ErroCampo extends StatelessWidget {
 
 class _OpcaoCurta extends StatelessWidget {
   final String texto;
+  final IconData? icone;
   final bool ativo;
   final VoidCallback onTap;
 
   const _OpcaoCurta({
     required this.texto,
+    this.icone,
     required this.ativo,
     required this.onTap,
   });
@@ -601,18 +652,29 @@ class _OpcaoCurta extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: SizedBox(
-            height: 46,
-            child: Center(
-              child: Text(
-                texto,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  color: ativo ? Colors.white : EvaColors.text,
+            height: icone == null ? 46 : 66,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icone != null) ...[
+                  Icon(
+                    icone,
+                    size: 22,
+                    color: ativo ? Colors.white : EvaColors.primary,
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: ativo ? Colors.white : EvaColors.text,
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),

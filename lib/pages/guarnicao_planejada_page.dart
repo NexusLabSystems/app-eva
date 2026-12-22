@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../ui/eva_widgets.dart';
 import '../models/agenda_planejada.dart';
 import '../models/assistida.dart';
+import '../models/tipo_visita.dart';
 import '../models/visita.dart';
 
 import '../services/agenda_planejada_service.dart';
@@ -608,15 +609,16 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     Assistida assistida, {
     required bool jaCumpridoHoje,
     required bool inativa,
+    TipoVisita? tipo,
   }) async {
     if (jaCumpridoHoje) {
       final confirma = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Visita já registrada hoje'),
+          title: const Text('Já registrada hoje'),
           content: const Text(
-            'Já existe visita registrada hoje para esta assistida.\n'
-            'Deseja registrar uma nova visita mesmo assim?',
+            'Já existe registro hoje para esta assistida.\n'
+            'Deseja fazer um novo registro mesmo assim?',
           ),
           actions: [
             TextButton(
@@ -625,7 +627,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Registrar nova visita'),
+              child: const Text('Novo registro'),
             ),
           ],
         ),
@@ -640,7 +642,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
           title: const Text('Assistida inativa'),
           content: const Text(
             'Esta assistida está marcada como INATIVA.\n'
-            'Deseja registrar visita mesmo assim?',
+            'Deseja registrar mesmo assim?',
           ),
           actions: [
             TextButton(
@@ -649,7 +651,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Registrar visita'),
+              child: const Text('Registrar'),
             ),
           ],
         ),
@@ -660,7 +662,12 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
     if (!mounted) return;
 
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => VisitaFormPage(assistida: assistida)),
+      MaterialPageRoute(
+        builder: (_) => VisitaFormPage(
+          assistida: assistida,
+          tipoInicial: tipo ?? TipoVisita.presencial,
+        ),
+      ),
     );
   }
 
@@ -1263,6 +1270,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
                                   assistida,
                                   jaCumpridoHoje: cumpridoHoje,
                                   inativa: inativa,
+                                  tipo: ponto.tipo,
                                 );
                               }
                             },
@@ -1280,7 +1288,7 @@ class _GuarnicaoPlanejadaPageState extends State<GuarnicaoPlanejadaPage> {
                                 child: ListTile(
                                   dense: true,
                                   leading: Icon(Icons.add_task),
-                                  title: Text('Registrar visita'),
+                                  title: Text('Registrar'),
                                 ),
                               ),
                               PopupMenuDivider(),

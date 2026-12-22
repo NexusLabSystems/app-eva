@@ -64,6 +64,8 @@ Future<void> semear(FakeFirebaseFirestore db) async {
       'idAssistida': 'a$i',
       'ordem': i,
       'observacoes': null,
+      if (i == 3) 'tipoVisita': 'Contato Telefônico',
+      if (i == 4) 'tipoVisita': 'Rondas',
     });
   }
   // visitas

@@ -1,5 +1,7 @@
 // lib/models/agenda_planejada.dart
 
+import 'tipo_visita.dart';
+
 class AgendaPlanejada {
   final String? id;
   final String guarnicao;     // PMP Alfa, PMP Bravo, PMP Charlie, PMP Delta
@@ -7,6 +9,7 @@ class AgendaPlanejada {
   final String idAssistida;   // Referência à assistida
   final int ordem;            // Usado para ordenar a rota
   final String? observacoes;  // Observações do ponto (opcional)
+  final TipoVisita? tipo;     // Definido no painel web; pontos do app não têm
 
   AgendaPlanejada({
     this.id,
@@ -15,6 +18,7 @@ class AgendaPlanejada {
     required this.idAssistida,
     required this.ordem,
     this.observacoes,
+    this.tipo,
   });
 
   Map<String, dynamic> toMap() {
@@ -33,6 +37,7 @@ class AgendaPlanejada {
       'idAssistida': idAssistida,
       'ordem': ordem,
       'observacoes': observacoes,
+      if (tipo != null) 'tipoVisita': tipo!.valor,
     };
   }
 
@@ -46,6 +51,9 @@ class AgendaPlanejada {
       idAssistida: map['idAssistida'] ?? '',
       ordem: map['ordem'] is int ? map['ordem'] as int : 0,
       observacoes: map['observacoes'],
+      tipo: map['tipoVisita'] == null
+          ? null
+          : TipoVisita.doValor(map['tipoVisita']),
     );
   }
 }

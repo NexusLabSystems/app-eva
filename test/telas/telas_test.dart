@@ -184,6 +184,63 @@ void main() {
     await salvar(tester, 'visita2');
   });
 
+  for (final (tipo, opcao, valor, situacao) in [
+    (
+      'Telefone',
+      'Não atendeu',
+      'Contato Telefônico',
+      'Contato telefônico - não atendeu',
+    ),
+    ('Ronda', 'Sem alterações', 'Rondas', 'Ronda - sem alterações'),
+  ]) {
+    testWidgets('Registro por $tipo grava o tipo', (tester) async {
+      final a = await assistida(tester, 'a3');
+      await mostrar(tester, app(VisitaFormPage(assistida: a)));
+      await tester.tap(find.text(tipo));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Bravo'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.text(opcao));
+      await tester.tap(find.text(opcao));
+      await tester.pump(const Duration(milliseconds: 400));
+      await salvar(tester, 'registro_$tipo');
+      await tester.tap(find.text('Salvar registro'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 100)),
+      );
+      final snap = await tester.runAsync(
+        () => db
+            .collection('visitas')
+            .where('tipoVisita', isEqualTo: valor)
+            .get(),
+      );
+      expect(snap!.docs.single['situacaoEncontrada'], situacao);
+      expect(snap.docs.single['houveDescumprimento'], false);
+    });
+  }
+
+  testWidgets('Trocar o tipo desfaz a situação e o descumprimento', (
+    tester,
+  ) async {
+    final a = await assistida(tester, 'a3');
+    await mostrar(tester, app(VisitaFormPage(assistida: a)));
+    await tester.tap(find.text('Ronda'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.text('Descumprimento de medida'));
+    await tester.tap(find.text('Descumprimento de medida'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<Switch>(find.byType(Switch)).value, true);
+    await tester.drag(find.byType(ListView), const Offset(0, 1500));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Telefone'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<Switch>(find.byType(Switch)).value, false);
+    expect(find.byIcon(Icons.radio_button_checked), findsNothing);
+  });
+
   testWidgets('Ficha da assistida', (tester) async {
     final a = await assistida(tester, 'a3');
     await mostrar(tester, app(AssistidaDetailPage(assistida: a)));

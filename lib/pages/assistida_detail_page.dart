@@ -470,7 +470,7 @@ class _AssistidaDetailPageState extends State<AssistidaDetailPage> {
           title: const Text('Assistida inativa'),
           content: const Text(
             'Esta assistida está marcada como inativa. '
-            'Deseja registrar uma visita mesmo assim?',
+            'Deseja registrar mesmo assim?',
           ),
           actions: [
             TextButton(
@@ -479,7 +479,7 @@ class _AssistidaDetailPageState extends State<AssistidaDetailPage> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Registrar visita'),
+              child: const Text('Registrar'),
             ),
           ],
         ),
@@ -657,7 +657,7 @@ class _AssistidaDetailPageState extends State<AssistidaDetailPage> {
               Expanded(
                 child: _Acao(
                   icone: Icons.add_task,
-                  rotulo: 'Visita',
+                  rotulo: 'Registrar',
                   destaque: true,
                   onTap: _registrarVisita,
                 ),
