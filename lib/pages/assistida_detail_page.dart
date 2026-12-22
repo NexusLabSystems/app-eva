@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_theme.dart';
 import '../ui/eva_widgets.dart';
+import '../ui/foto_ampliada.dart';
 
 import '../models/assistida.dart';
 import '../models/autor.dart';
@@ -462,6 +463,36 @@ class _AssistidaDetailPageState extends State<AssistidaDetailPage> {
     );
   }
 
+  Widget _foto(BuildContext context) {
+    final url = (assistida.fotoUrl ?? '').trim();
+    if (url.isEmpty) {
+      return const CircleAvatar(
+        radius: 44,
+        backgroundColor: EvaColors.primarySoft,
+        child: Icon(Icons.person, size: 44, color: EvaColors.primary),
+      );
+    }
+    return Semantics(
+      button: true,
+      label: 'Ampliar foto',
+      child: GestureDetector(
+        onTap: () => FotoAmpliada.abrir(
+          context,
+          url: url,
+          titulo: assistida.nomeCompleto,
+        ),
+        child: Hero(
+          tag: url,
+          child: CircleAvatar(
+            radius: 44,
+            backgroundColor: EvaColors.primarySoft,
+            backgroundImage: NetworkImage(url),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _registrarVisita() async {
     if (assistida.ativa == false) {
       final confirma = await showDialog<bool>(
@@ -605,18 +636,7 @@ class _AssistidaDetailPageState extends State<AssistidaDetailPage> {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
         children: [
           // Cabeçalho
-          Center(
-            child: CircleAvatar(
-              radius: 44,
-              backgroundColor: EvaColors.primarySoft,
-              backgroundImage: assistida.fotoUrl != null
-                  ? NetworkImage(assistida.fotoUrl!)
-                  : null,
-              child: assistida.fotoUrl == null
-                  ? const Icon(Icons.person, size: 44, color: EvaColors.primary)
-                  : null,
-            ),
-          ),
+          Center(child: _foto(context)),
           const SizedBox(height: 12),
           Text(
             assistida.nomeCompleto,

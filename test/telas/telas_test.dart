@@ -2,6 +2,7 @@
 //
 // Uso:  EVA_TELAS_DIR=/caminho flutter test test/telas
 // Sem a variável, o teste só confere que as telas montam sem erro.
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -41,6 +42,7 @@ import 'package:patrulha_maria_da_penha/pages/main_shell_page.dart';
 import 'package:patrulha_maria_da_penha/pages/session_scope.dart';
 import 'package:patrulha_maria_da_penha/services/app_firestore.dart';
 import 'package:patrulha_maria_da_penha/services/versao_service.dart';
+import 'package:patrulha_maria_da_penha/ui/foto_ampliada.dart';
 import 'package:patrulha_maria_da_penha/services/visita_service.dart';
 
 import 'dados_exemplo.dart';
@@ -118,6 +120,54 @@ Future<void> salvar(WidgetTester tester, String nome) async {
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
     File('$dir/$nome.png').writeAsBytesSync(bytes!.buffer.asUint8List());
   });
+}
+
+/// Cliente HTTP mínimo que devolve sempre a mesma imagem.
+class _ClienteFoto extends Fake implements HttpClient {
+  _ClienteFoto(this.bytes);
+  final List<int> bytes;
+  @override
+  set autoUncompress(bool v) {}
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _PedidoFoto(bytes);
+}
+
+class _PedidoFoto extends Fake implements HttpClientRequest {
+  _PedidoFoto(this.bytes);
+  final List<int> bytes;
+  @override
+  HttpHeaders get headers => _Cabecalhos();
+  @override
+  Future<HttpClientResponse> close() async => _RespostaFoto(bytes);
+}
+
+class _Cabecalhos extends Fake implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+}
+
+class _RespostaFoto extends Fake implements HttpClientResponse {
+  _RespostaFoto(this.bytes);
+  final List<int> bytes;
+  @override
+  int get statusCode => 200;
+  @override
+  int get contentLength => bytes.length;
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int>)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream.value(bytes).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
 }
 
 void main() {
@@ -280,6 +330,62 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     await salvar(tester, 'assistida2');
+  });
+
+  testWidgets('Tocar na foto da assistida abre a foto grande', (tester) async {
+    // PNG servido no lugar da internet, para a foto carregar de verdade.
+    final png = File('assets/icon/eva_icon.png').readAsBytesSync();
+    await HttpOverrides.runZoned(() async {
+      final dados = (await tester.runAsync(
+        () => db.collection('assistidas').doc('a3').get(),
+      ))!.data()!;
+      final a = Assistida.fromMap('a3', {
+        ...dados,
+        'fotoUrl': 'https://exemplo.invalid/foto.png',
+      });
+      await mostrar(tester, app(AssistidaDetailPage(assistida: a)));
+      await tester.tap(find.byType(CircleAvatar).first);
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 60)),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.byType(FotoAmpliada), findsOneWidget);
+      expect(find.textContaining('Não foi possível'), findsNothing);
+      await salvar(tester, 'foto_ampliada');
+
+      double zoom() => tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+          .transformationController!
+          .value
+          .getMaxScaleOnAxis();
+      Future<void> doisToques() async {
+        final centro = tester.getCenter(find.byType(InteractiveViewer));
+        await tester.tapAt(centro);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tapAt(centro);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await doisToques();
+      expect(zoom(), closeTo(2.5, .01));
+      await doisToques();
+      expect(zoom(), closeTo(1, .01));
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(FotoAmpliada), findsNothing);
+    }, createHttpClient: (_) => _ClienteFoto(png));
+  });
+
+  testWidgets('Assistida sem foto não abre nada ao tocar', (tester) async {
+    final a = await assistida(tester, 'a3');
+    await mostrar(tester, app(AssistidaDetailPage(assistida: a)));
+    await tester.tap(find.byType(CircleAvatar).first, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(FotoAmpliada), findsNothing);
   });
 
   testWidgets('Login', (tester) async {
