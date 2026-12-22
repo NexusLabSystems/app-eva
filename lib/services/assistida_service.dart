@@ -17,13 +17,19 @@ class AssistidaService {
 
   Future<void> atualizarAssistida(Assistida assistida) async {
     if (assistida.id == null) {
-      throw ArgumentError('ID da assistida não pode ser nulo para atualização.');
+      throw ArgumentError(
+        'ID da assistida não pode ser nulo para atualização.',
+      );
     }
     await _collection.doc(assistida.id).update(assistida.toMap());
   }
 
   Stream<List<Assistida>> listarAssistidas() {
-    return _collection.orderBy('nomeCompleto').snapshots().map(
+    return _collection
+        .orderBy('nomeCompleto')
+        .limit(AppFirestore.limiteConsulta)
+        .snapshots()
+        .map(
           (snapshot) => snapshot.docs
               .map((doc) => Assistida.fromMap(doc.id, doc.data()))
               .toList(),
@@ -33,10 +39,12 @@ class AssistidaService {
   /// Conta as assistidas cadastradas sem baixar os documentos
   /// (custa 1 leitura a cada 1.000 documentos contados).
   Future<int> contarAssistidas() async {
-    final snap = await _collection.count().get();
+    final snap = await _collection
+        .limit(AppFirestore.limiteConsulta)
+        .count()
+        .get();
     return snap.count ?? 0;
   }
-
 
   /// Inativa o acompanhamento da assistida, mantendo histórico.
   Future<void> inativarAssistida(
@@ -70,7 +78,6 @@ class AssistidaService {
     });
   }
 
-
   Future<Assistida?> buscarPorId(String id) async {
     final doc = await _collection.doc(id).get();
     if (!doc.exists) return null;
@@ -99,6 +106,7 @@ class AssistidaService {
     final visitasSnapshot = await _db
         .collection('visitas')
         .where('idAssistida', isEqualTo: idAssistida)
+        .limit(AppFirestore.limiteConsulta)
         .get();
 
     for (final doc in visitasSnapshot.docs) {

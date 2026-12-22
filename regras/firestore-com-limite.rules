@@ -1,0 +1,124 @@
+// NÃO PUBLICAR antes de todos terem o app 1.0.3+4 e o painel com limite nas
+// consultas: esta regra recusa listas sem limite (app antigo, 1.0.1 e 1.0.2).
+// Base: regras publicadas em 22/12/2026. A diferença é comLimite().
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function myUid() {
+      return request.auth.uid;
+    }
+    function myProfileExists() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(myUid()));
+    }
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(myUid())).data;
+    }
+    // O app antigo pede assistidas, autores e visitas sem limite e baixa as
+    // coleções inteiras. App e painel novos sempre mandam limite.
+    function comLimite() {
+      return request.query.limit != null;
+    }
+    // Versão mínima do app (users/{uid}.versaoApp). Contas sem ela não leem
+    // nem gravam dados — barra o app antigo, que baixa coleções inteiras.
+    // As duas contas do Tallysson (admin) ficam de fora do bloqueio.
+    function versaoOk() {
+      return myUid() in ["2FSkqzOyLAc5FpeCQsYnAJvANBn2", "f8xQGCSNKXgypS3QlyRhwSvSK992"]
+        || myProfile().get("versaoApp", 0) >= 2;
+    }
+    function isActive() {
+      return myProfileExists() && myProfile().ativo == true && versaoOk();
+    }
+    function isAdmin() {
+      return isActive() && myProfile().role == "admin";
+    }
+    function isGestorOrAdmin() {
+      return isActive() && (myProfile().role in ["admin", "gestor"]);
+    }
+    function isGuarnicao() {
+      return isActive() && myProfile().role == "guarnicao";
+    }
+    // ========= USERS =========
+    match /users/{uid} {
+      allow read: if (signedIn() && myUid() == uid) || isAdmin();
+      allow create: if signedIn()
+        && myUid() == uid
+        && request.resource.data.role == "guarnicao"
+        && request.resource.data.ativo == false;
+      allow update, delete: if isAdmin();
+      allow update: if signedIn()
+        && myUid() == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.ativo == resource.data.ativo
+        && request.resource.data.diff(resource.data).changedKeys()
+            .hasOnly(["nomeGuerra", "numeroOrdem", "updatedAt", "fcmToken", "fcmUpdatedAt",
+                      "versaoApp", "versaoAppEm"])
+        && (!("versaoApp" in request.resource.data) || request.resource.data.versaoApp is int);
+    }
+    // ========= ASSISTIDAS =========
+    match /assistidas/{id} {
+      allow get: if isActive();
+      allow list: if isActive() && comLimite();
+      allow create: if isGestorOrAdmin() || isGuarnicao();
+      allow update: if isGestorOrAdmin() || isGuarnicao();
+      allow delete: if isGestorOrAdmin();
+    }
+    // ========= VISITAS =========
+    match /visitas/{id} {
+      allow get: if isActive();
+      allow list: if isActive() && comLimite();
+      allow create, update: if isGestorOrAdmin() || isGuarnicao();
+      allow delete: if isGestorOrAdmin();
+    }
+    // ========= VÍNCULOS =========
+    match /assistidas_autores/{id} {
+      allow read: if isActive();
+      allow create, update, delete: if isGestorOrAdmin() || isGuarnicao();
+    }
+    // ========= AUTORES =========
+    match /autores/{id} {
+      allow get: if isActive();
+      allow list: if isActive() && comLimite();
+      allow create: if isGestorOrAdmin() || isGuarnicao();
+      allow update: if isGestorOrAdmin() || isGuarnicao();
+      allow delete: if isGestorOrAdmin();
+    }
+    // ========= AGENDA PLANEJADA =========
+    match /agendas_planejadas/{id} {
+      allow read: if isActive();
+      allow create, update, delete: if isGestorOrAdmin();
+    }
+    // ========= RELATÓRIOS DE SERVIÇO =========
+    match /relatorios_servico/{id} {
+      allow read: if isActive();
+      allow create, update: if isActive();
+      allow delete: if isGestorOrAdmin();
+    }
+
+    // ========= CONFIGURAÇÃO DO APP =========
+    // config/app guarda a versão mais recente do APK para o aviso de
+    // atualização. Qualquer usuário logado lê; só admin altera.
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ========= BOTÃO DE PÂNICO (DESATIVADO) =========
+    // O botão de pânico foi desativado: nada é público.
+    // A equipe ainda consulta o histórico; ninguém cria alertas novos.
+    match /panic_tokens/{tokenId} {
+      allow read: if isGestorOrAdmin();
+      allow update, delete: if isGestorOrAdmin();
+      allow create: if false;
+    }
+    match /alertas_panico/{alertaId} {
+      allow read:   if isActive();
+      allow create: if false;
+      allow update: if isGestorOrAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

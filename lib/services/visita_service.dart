@@ -22,13 +22,15 @@ class VisitaService {
   /// Lista TODAS as visitas. Atenção: baixa a coleção inteira (milhares de
   /// leituras a cada uso). Prefira [listarVisitasPeriodo] ou [listarPorDia].
   Stream<List<Visita>> listarVisitas() {
-    return _colecao.orderBy('dataHora', descending: true).snapshots().map((
-      snapshot,
-    ) {
-      return snapshot.docs
-          .map((doc) => Visita.fromMap(doc.id, doc.data()))
-          .toList();
-    });
+    return _colecao
+        .orderBy('dataHora', descending: true)
+        .limit(AppFirestore.limiteConsulta)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => Visita.fromMap(doc.id, doc.data()))
+              .toList();
+        });
   }
 
   /// Lista as visitas a partir de [inicio] (inclusive) até [fim] (exclusivo),
@@ -44,6 +46,7 @@ class VisitaService {
     }
     return query
         .orderBy('dataHora', descending: true)
+        .limit(AppFirestore.limiteConsulta)
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
@@ -85,7 +88,7 @@ class VisitaService {
       // (houveDescumprimento ASC + dataHora DESC).
       query = query.orderBy('dataHora', descending: true);
     }
-    final snap = await query.count().get();
+    final snap = await query.limit(AppFirestore.limiteConsulta).count().get();
     return snap.count ?? 0;
   }
 
@@ -94,6 +97,7 @@ class VisitaService {
     return _colecao
         .where('idAssistida', isEqualTo: idAssistida)
         .orderBy('dataHora', descending: true)
+        .limit(AppFirestore.limiteConsulta)
         .snapshots()
         .map((snapshot) {
           return snapshot.docs
@@ -125,13 +129,15 @@ class VisitaService {
       query = query.where('guarnicao', isEqualTo: g);
     }
 
-    return query.orderBy('dataHora', descending: true).snapshots().map((
-      snapshot,
-    ) {
-      return snapshot.docs
-          .map((doc) => Visita.fromMap(doc.id, doc.data()))
-          .toList();
-    });
+    return query
+        .orderBy('dataHora', descending: true)
+        .limit(AppFirestore.limiteConsulta)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => Visita.fromMap(doc.id, doc.data()))
+              .toList();
+        });
   }
 
   /// Exclui uma visita pelo ID.

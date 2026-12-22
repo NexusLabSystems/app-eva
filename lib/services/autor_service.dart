@@ -23,7 +23,11 @@ class AutorService {
   }
 
   Stream<List<Autor>> listarAutores() {
-    return _collection.orderBy('nomeCompleto').snapshots().map(
+    return _collection
+        .orderBy('nomeCompleto')
+        .limit(AppFirestore.limiteConsulta)
+        .snapshots()
+        .map(
           (snapshot) => snapshot.docs
               .map((doc) => Autor.fromMap(doc.id, doc.data()))
               .toList(),
@@ -33,7 +37,10 @@ class AutorService {
   /// Conta os autores cadastrados sem baixar os documentos
   /// (custa 1 leitura a cada 1.000 documentos contados).
   Future<int> contarAutores() async {
-    final snap = await _collection.count().get();
+    final snap = await _collection
+        .limit(AppFirestore.limiteConsulta)
+        .count()
+        .get();
     return snap.count ?? 0;
   }
 
@@ -65,6 +72,7 @@ class AutorService {
     final visitasSnapshot = await _db
         .collection('visitas')
         .where('idAutor', isEqualTo: idAutor)
+        .limit(AppFirestore.limiteConsulta)
         .get();
 
     for (final doc in visitasSnapshot.docs) {
