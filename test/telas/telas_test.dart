@@ -41,6 +41,7 @@ import 'package:patrulha_maria_da_penha/pages/main_shell_page.dart';
 import 'package:patrulha_maria_da_penha/pages/session_scope.dart';
 import 'package:patrulha_maria_da_penha/services/app_firestore.dart';
 import 'package:patrulha_maria_da_penha/services/versao_service.dart';
+import 'package:patrulha_maria_da_penha/services/visita_service.dart';
 
 import 'dados_exemplo.dart';
 
@@ -239,6 +240,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.widget<Switch>(find.byType(Switch)).value, false);
     expect(find.byIcon(Icons.radio_button_checked), findsNothing);
+  });
+
+  test('Limite das consultas é aceito pelo Firestore', () {
+    // 20.000 dava invalid-argument no aparelho; o banco falso não acusa.
+    expect(AppFirestore.limiteConsulta, lessThanOrEqualTo(9000));
+  });
+
+  test('Contagem de visitas não para no limite', () async {
+    final todas = (await db.collection('visitas').get()).docs.length;
+    expect(todas, greaterThan(20));
+    expect(await VisitaService().contarVisitas(limite: 10), todas);
+    expect(await VisitaService().contarVisitas(), todas);
+    final desc =
+        (await db
+                .collection('visitas')
+                .where('houveDescumprimento', isEqualTo: true)
+                .get())
+            .docs
+            .length;
+    expect(
+      await VisitaService().contarVisitas(
+        somenteDescumprimento: true,
+        limite: 2,
+      ),
+      desc,
+    );
   });
 
   testWidgets('Ficha da assistida', (tester) async {

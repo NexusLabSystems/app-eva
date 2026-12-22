@@ -65,10 +65,14 @@ class VisitaService {
   /// [inicio]/[fim] são opcionais; [fim] é exclusivo.
   /// Com [somenteDescumprimento] e período juntos, o Firestore usa o índice
   /// composto houveDescumprimento + dataHora (já criado no projeto).
+  ///
+  /// A consulta tem limite; se a contagem bater nele, divide o período ao meio
+  /// e soma as partes, para o total não parar no limite.
   Future<int> contarVisitas({
     DateTime? inicio,
     DateTime? fim,
     bool somenteDescumprimento = false,
+    int limite = AppFirestore.limiteConsulta,
   }) async {
     Query<Map<String, dynamic>> query = _colecao;
     if (somenteDescumprimento) {
@@ -88,8 +92,25 @@ class VisitaService {
       // (houveDescumprimento ASC + dataHora DESC).
       query = query.orderBy('dataHora', descending: true);
     }
-    final snap = await query.limit(AppFirestore.limiteConsulta).count().get();
-    return snap.count ?? 0;
+    final total = (await query.limit(limite).count().get()).count ?? 0;
+    if (total < limite) return total;
+
+    // O formulário só aceita datas de 2020 a 2100.
+    final de = inicio ?? DateTime(2020);
+    final ate = fim ?? DateTime(2101);
+    final duracao = ate.difference(de);
+    if (duracao.inMinutes < 2) return total;
+    final meio = de.add(duracao ~/ 2);
+    final partes = await Future.wait([
+      for (final (a, b) in [(de, meio), (meio, ate)])
+        contarVisitas(
+          inicio: a,
+          fim: b,
+          somenteDescumprimento: somenteDescumprimento,
+          limite: limite,
+        ),
+    ]);
+    return partes[0] + partes[1];
   }
 
   /// Lista visitas de uma assistida específica.

@@ -11,7 +11,10 @@ class AppFirestore {
   /// e visitas. É folgado de propósito: serve para as regras do Firestore
   /// reconhecerem este app. O app antigo consulta sem limite e é recusado;
   /// uma consulta nova sem `.limit()` também seria.
-  static const limiteConsulta = 20000;
+  ///
+  /// Não aumentar: com 20.000 o Firestore recusa a consulta
+  /// (invalid-argument). O painel web usa 9.000 em produção.
+  static const limiteConsulta = 9000;
 
   static FirebaseFirestore? substituto;
 
